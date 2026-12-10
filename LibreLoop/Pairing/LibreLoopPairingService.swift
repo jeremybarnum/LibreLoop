@@ -337,7 +337,13 @@ public final class LibreLoopPairingService {
         #elseif os(iOS)
         let nfcReader = Libre3NFCActivationReader()
         #else
-        throw Failure.underlying("No NFC on this device")   // SENSORLOAN (prototype): the watch never pairs
+        // SENSORLOAN (prototype): the watch never pairs; a reader that refuses keeps the rest compiling.
+        struct NoNFCReader {
+            func scan(mode: Libre3NFCScanMode) async throws -> Libre3NFCScanResult {
+                throw Failure.underlying("No NFC on this device")
+            }
+        }
+        let nfcReader = NoNFCReader()
         #endif
         let scanResult: Libre3NFCScanResult
         let receiverID: UInt32
