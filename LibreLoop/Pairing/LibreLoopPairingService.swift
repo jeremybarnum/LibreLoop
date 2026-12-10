@@ -332,7 +332,7 @@ public final class LibreLoopPairingService {
         // matches what the sensor remembers; pass-through here, the sensor
         // validates server-side.
         onStage(.nfcScanning)
-        #if targetEnvironment(simulator)
+        #if targetEnvironment(simulator) || LIBRE3SIM_DEVICE   // SENSORLOAN (trial): the Pi emulator from a real phone
         let nfcReader = LibreLoopSimulatedNFCReader()
         #elseif os(iOS)
         let nfcReader = Libre3NFCActivationReader()
@@ -744,7 +744,7 @@ public final class LibreLoopPairingService {
         blePIN: Data
     ) async throws -> (FirstPairHandshakeResult, authKey: Data) {
         let phoneEph = EphemeralKeyPair()
-        #if targetEnvironment(simulator)
+        #if targetEnvironment(simulator) || LIBRE3SIM_DEVICE   // SENSORLOAN (trial): the Pi emulator from a real phone
         let signingKeys = try await LibreLoopSimulator.patchSigningKeys()
         #else
         let signingKeys = Libre3PatchSigningKey.known

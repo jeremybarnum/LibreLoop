@@ -1,4 +1,4 @@
-#if targetEnvironment(simulator)
+#if targetEnvironment(simulator) || LIBRE3SIM_DEVICE   // SENSORLOAN (trial): the Pi emulator from a real phone
 import Foundation
 import RoundWhiteDiscKit
 
@@ -14,7 +14,12 @@ enum LibreLoopSimulator {
     }
 
     static var baseURL: URL {
-        URL(string: ProcessInfo.processInfo.environment["LIBRE3SIM_URL"] ?? "http://127.0.0.1:8080")!
+        #if LIBRE3SIM_DEVICE && !targetEnvironment(simulator)
+        // SENSORLOAN (trial): a real phone reaches the emulator on the bench Raspberry Pi over Wi-Fi.
+        return URL(string: ProcessInfo.processInfo.environment["LIBRE3SIM_URL"] ?? "http://podsim.local:8090")!
+        #else
+        return URL(string: ProcessInfo.processInfo.environment["LIBRE3SIM_URL"] ?? "http://127.0.0.1:8080")!
+        #endif
     }
 
     static func appCredentials() async throws -> Data {
