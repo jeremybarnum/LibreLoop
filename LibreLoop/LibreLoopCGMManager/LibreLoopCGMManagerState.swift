@@ -102,6 +102,11 @@ public struct LibreLoopCGMManagerState: RawRepresentable, Equatable {
     /// issued, so the same entry doesn't alert again after a relaunch.
     public var alertedSensorEvent: String?
 
+    /// SENSORLOAN (prototype): built from another controller's export; it reconnects and never pairs.
+    public var adoptedFromAnotherController: Bool = false
+    /// SENSORLOAN (prototype): another controller holds the sensor; this one does not connect.
+    public var controlReleased: Bool = false
+
     /// Human-readable sensor model. Derived from `generation` when
     /// available (preferred), falling back to the wear-duration heuristic
     /// for state paired before generation was captured.
@@ -151,6 +156,8 @@ public struct LibreLoopCGMManagerState: RawRepresentable, Equatable {
         self.reportedSensorIssue = rawValue["reportedSensorIssue"] as? String
         self.sensorEndRecorded = rawValue["sensorEndRecorded"] as? Bool ?? false
         self.alertedSensorEvent = rawValue["alertedSensorEvent"] as? String
+        self.adoptedFromAnotherController = rawValue["adoptedFromAnotherController"] as? Bool ?? false
+        self.controlReleased = rawValue["controlReleased"] as? Bool ?? false
     }
 
     public var rawValue: RawValue {
@@ -191,6 +198,8 @@ public struct LibreLoopCGMManagerState: RawRepresentable, Equatable {
             raw["sensorEndRecorded"] = true
         }
         raw["alertedSensorEvent"] = alertedSensorEvent
+        if adoptedFromAnotherController { raw["adoptedFromAnotherController"] = true }
+        if controlReleased { raw["controlReleased"] = true }
         return raw
     }
 }

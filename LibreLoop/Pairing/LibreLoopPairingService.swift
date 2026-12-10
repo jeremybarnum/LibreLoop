@@ -139,7 +139,7 @@ public final class LibreLoopPairingService {
         scanTimeout: TimeInterval = 120,
         onStage: @Sendable @escaping (Stage) -> Void = { _ in }
     ) async throws -> ReconnectOutcome {
-        try await Self.ensureAppIdentities()
+        if phase5RawKey == nil { try await Self.ensureAppIdentities() }   // SENSORLOAN (prototype): the cached path needs none
         onStage(.bleSearching)
         try await Self.awaitReady(scanner: scanner)
 
@@ -334,8 +334,10 @@ public final class LibreLoopPairingService {
         onStage(.nfcScanning)
         #if targetEnvironment(simulator)
         let nfcReader = LibreLoopSimulatedNFCReader()
-        #else
+        #elseif os(iOS)
         let nfcReader = Libre3NFCActivationReader()
+        #else
+        throw Failure.underlying("No NFC on this device")   // SENSORLOAN (prototype): the watch never pairs
         #endif
         let scanResult: Libre3NFCScanResult
         let receiverID: UInt32

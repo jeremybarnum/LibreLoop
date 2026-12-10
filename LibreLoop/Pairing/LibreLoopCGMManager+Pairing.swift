@@ -168,6 +168,13 @@ extension LibreLoopCGMManager {
             llog("adopt: manager deleted; discarding monitor")
             return
         }
+        // SENSORLOAN (prototype): released while the connection was being made.
+        guard !state.controlReleased else {
+            llog("adopt: control released while connecting; dropping the link")
+            monitor.stop()
+            dropLink()
+            return
+        }
         let receiverIDLog = Self.receiverIDFromState(state.receiverID).map { String(format: "0x%08x", $0) } ?? "nil"
         llog("ble: adopted monitor (connected); sensor=\(state.sensorSerial ?? "nil") receiverID=\(receiverIDLog)")
         // Recovered — clear any standing "re-scan needed" alert/state.
@@ -915,10 +922,12 @@ extension LibreLoopCGMManager {
         // G7's scanForPeripheral() pattern. The registration persists through
         // app suspension; re-issuing it ensures iOS has a fresh subscription
         // even if the prior one was cleared by a state-restoration cycle.
+        #if os(iOS)   // SENSORLOAN (prototype): not on watchOS
         if let id = state.peripheralID {
             scanner.registerForConnectionEvents(peripheralIDs: [id])
             llog("re-registered for connection events on peripheral \(id.uuidString)")
         }
+        #endif
         scheduleReconnect()
     }
 
@@ -939,6 +948,11 @@ extension LibreLoopCGMManager {
             return
         }
         guard monitor == nil else { return }
+        // SENSORLOAN (prototype): another controller holds the sensor.
+        guard !state.controlReleased else {
+            llog("reconnect: control released; not connecting")
+            return
+        }
         guard state.blePIN != nil, state.sensorSerial != nil else {
             llog("reconnect: no saved state; not scheduling")
             return
@@ -1085,7 +1099,14 @@ extension LibreLoopCGMManager {
         guard let blePIN = state.blePIN, let serial = state.sensorSerial else {
             return
         }
-        let expectedPeripheral = state.peripheralID
+        // SENSORLOAN (prototype): a manager built from an export finds its sensor by name once.
+        let expectedPeripheral: UUID?
+        do {
+            expectedPeripheral = try await peripheralIDForReconnect()
+        } catch {
+            llog("reconnect: sensor not found by its address: \(error)")
+            return
+        }
         let receiverIDLog = Self.receiverIDFromState(state.receiverID).map { String(format: "0x%08x", $0) }
             ?? LibreLoopKeychain.loadAppReceiverID().map { String(format: "0x%08x (app)", $0) }
             ?? "nil"

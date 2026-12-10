@@ -10,54 +10,76 @@
 		00D19DA04F4C34144C6D8964 /* LoopKitUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = C367DA0B62B4695409E25B11 /* LoopKitUI.framework */; };
 		1083E8A4016A48A44E2CC8E0 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = D9403F883CAA31D5C60E378F /* Foundation.framework */; };
 		12F1F000EC02DCCE9E3BEEAA /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = D9403F883CAA31D5C60E378F /* Foundation.framework */; };
+		1B2CB89A0B8926DDDDE739C1 /* LibreLoopRuntimeTables.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6A7B8C9D0E101 /* LibreLoopRuntimeTables.swift */; };
+		1DFD71DFF2E2458B0088F398 /* LibreLoopSimulator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1B3C5D7E9F0A2B4C6D8E01 /* LibreLoopSimulator.swift */; };
 		23C725389FE2AF3D3A0B986D /* LoopKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 2509954985674E6150F6C160 /* LoopKit.framework */; };
 		2ECFC756A8883A143E1CA4B7 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = D9403F883CAA31D5C60E378F /* Foundation.framework */; };
 		33157689384BEC97FBB1C519 /* LibreLoop.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = B556C4EB4504CA4CFCF51EA2 /* LibreLoop.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
+		336EAF6F8E09649537A7BFEB /* LibreLoopCGMManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = EC72E7DAB11D3AC7CA1A10BB /* LibreLoopCGMManager.swift */; };
 		37F7709E4F12014876F9F350 /* LibreLoopUI.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 5155F4E87FAA05CC59E43F47 /* LibreLoopUI.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		3C1A012DB4C03B3D5E7FC8E1 /* LoopKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 2509954985674E6150F6C160 /* LoopKit.framework */; };
 		480A61199A45DDB3E720142F /* LibreLoopFileLogger.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E8AE34FEA36566EC00522CD /* LibreLoopFileLogger.swift */; };
 		494A4A08D88044AB93F3E304 /* LibreLoopCGMManagerState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8F8206F06769ED487520AF80 /* LibreLoopCGMManagerState.swift */; };
+		4E11B70C71B2F5ABA8B438AE /* LibreLoopCGMManager+Sharing.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB43693DD30596E3B9EC9308 /* LibreLoopCGMManager+Sharing.swift */; };
 		4FB7B50EA51A5EAADEAD28A4 /* LibreLoopCGMManager+Observers.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6A64C620E258CF55CE0B0E11 /* LibreLoopCGMManager+Observers.swift */; };
+		50B2171FE0B54EBBF905ED31 /* LibreLoopCGMManager+Observers.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6A64C620E258CF55CE0B0E11 /* LibreLoopCGMManager+Observers.swift */; };
+		5A1B3C5D7E9F0A2B4C6D8E02 /* LibreLoopSimulator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1B3C5D7E9F0A2B4C6D8E01 /* LibreLoopSimulator.swift */; };
+		5A4378CDA9C6F49618513DBB /* LibreLoopExpiryAlerts.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAEC520175B13A9543390BC5 /* LibreLoopExpiryAlerts.swift */; };
+		5BFC4CE473AC203FC057BEBD /* HKUnit.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3F4B0C80B9E36B43E796748E /* HKUnit.swift */; };
 		5FD2DEE062A70E7BC5ABAB10 /* LibreLoopSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1DC2CFAC1896058703D91850 /* LibreLoopSettingsView.swift */; };
 		64A1E04868E3B88A24D86CA7 /* LibreLoop.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = B556C4EB4504CA4CFCF51EA2 /* LibreLoop.framework */; };
 		676F0E6B6F571D21FCC90B2B /* LibreLoopPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = F724D2D5A2C640A6A76DE710 /* LibreLoopPlugin.swift */; };
 		6B0D33487C1AB1FC572D3EFE /* LibreLoopSensorMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = F300289D51824D5C86B99CCE /* LibreLoopSensorMonitor.swift */; };
-		AAEC520180AAB1FC572D3EFE /* LibreLoopExpiryAlerts.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAEC520175B13A9543390BC5 /* LibreLoopExpiryAlerts.swift */; };
 		6C46C21E7598A4B841635874 /* LibreLoopScanSensorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0FA01C45F49004939175846B /* LibreLoopScanSensorView.swift */; };
 		70BCAB4E71383256521B6B16 /* LibreLoopSensorLifecycle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6D0763A875B13A9543390BC5 /* LibreLoopSensorLifecycle.swift */; };
+		71CA080C6FB01FF82F6CAD30 /* LibreLoopGlucoseSample.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4916E1858EE487A398829008 /* LibreLoopGlucoseSample.swift */; };
 		75DE5549CD1B188D7FCB2E63 /* RoundWhiteDiscKit_RoundWhiteDiscKit.bundle in Resources */ = {isa = PBXBuildFile; fileRef = C28EA778E3C9C6EEDC638766 /* RoundWhiteDiscKit_RoundWhiteDiscKit.bundle */; };
 		7C95FF87C6E06C6A23D9DFA4 /* LibreLoop.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = B556C4EB4504CA4CFCF51EA2 /* LibreLoop.framework */; };
 		8826F317E30CFA27B8D1B531 /* RoundWhiteDiscKit in Frameworks */ = {isa = PBXBuildFile; productRef = 3BCF8A4D19616F87A259E2A7 /* RoundWhiteDiscKit */; };
-		BBFA712380AAB1FC572D3EFE /* FSL3-sensor.png in Resources */ = {isa = PBXBuildFile; fileRef = BBFA712375B13A9543390BC5 /* FSL3-sensor.png */; };
-		BBFA712680AAB1FC572D3F00 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = BBFA712575B13A9543390BC7 /* Assets.xcassets */; };
-		A11CE5005700000000000002 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = A11CE5005700000000000001 /* Localizable.xcstrings */; };
-		A11CE5005700000000000004 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = A11CE5005700000000000003 /* Localizable.xcstrings */; };
+		88758552815B8D800862A25E /* LibreLoopFileLogger.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E8AE34FEA36566EC00522CD /* LibreLoopFileLogger.swift */; };
+		8D0AEFF7F5DBB7EA4365A8A2 /* LibreLoopSensorMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = F300289D51824D5C86B99CCE /* LibreLoopSensorMonitor.swift */; };
 		9137EBA4DC7FD73B578C6D33 /* LibreLoopRecoveryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 98F6F316D7DD35C1D94191DD /* LibreLoopRecoveryView.swift */; };
-		CCD413A480AAB1FC572D3EFE /* LibreLoopSampleDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CCD413A475B13A9543390BC5 /* LibreLoopSampleDetailView.swift */; };
-		FEEDB00000000000000000A1 /* LibreLoopStreamDebugView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEEDF00000000000000000A1 /* LibreLoopStreamDebugView.swift */; };
 		92428FA387488BD4EDFBF83D /* LibreLoopLifecycleBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 56336E1AA92D6D8AD1335F44 /* LibreLoopLifecycleBar.swift */; };
 		93AC995063491BFA4B6D22C3 /* LibreLoopKeychain.swift in Sources */ = {isa = PBXBuildFile; fileRef = D912C6E4A9CF07D06EEF98BA /* LibreLoopKeychain.swift */; };
+		942C927027725B2CC14F0DA8 /* LibreLoopPairingService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 693CAA1DD7F8B8662B3ED42B /* LibreLoopPairingService.swift */; };
+		9668C1225A4A2FBE3017D83F /* LibreLoopCGMManagerState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8F8206F06769ED487520AF80 /* LibreLoopCGMManagerState.swift */; };
 		9925F5B9222D204B7AAFD76E /* LibreLoopCGMManager+UI.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4CAF97214C4FCEF2FEF8F859 /* LibreLoopCGMManager+UI.swift */; };
 		9EA06DA3CC2040D9F12F3837 /* HKUnit.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3F4B0C80B9E36B43E796748E /* HKUnit.swift */; };
-		A2BF7E31EE7A24E1130871FE /* LibreLoop.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = B556C4EB4504CA4CFCF51EA2 /* LibreLoop.framework */; };
-		AE16E0F3A62344D974DF129C /* LoopKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 2509954985674E6150F6C160 /* LoopKit.framework */; };
+		A11CE5005700000000000002 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = A11CE5005700000000000001 /* Localizable.xcstrings */; };
+		A11CE5005700000000000004 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = A11CE5005700000000000003 /* Localizable.xcstrings */; };
 		A1B2C3D4E5F6A7B8C9D0E102 /* LibreLoopRuntimeTables.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6A7B8C9D0E101 /* LibreLoopRuntimeTables.swift */; };
-		5A1B3C5D7E9F0A2B4C6D8E02 /* LibreLoopSimulator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1B3C5D7E9F0A2B4C6D8E01 /* LibreLoopSimulator.swift */; };
+		A1B2C3D4E5F6A7B8C9D0E104 /* LibreLoopRuntimeTablesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6A7B8C9D0E103 /* LibreLoopRuntimeTablesView.swift */; };
+		A2BF7E31EE7A24E1130871FE /* LibreLoop.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = B556C4EB4504CA4CFCF51EA2 /* LibreLoop.framework */; };
+		A8DC342C8D7028D3E33F56F8 /* LoopKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 2509954985674E6150F6C160 /* LoopKit.framework */; };
+		AAEC520180AAB1FC572D3EFE /* LibreLoopExpiryAlerts.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAEC520175B13A9543390BC5 /* LibreLoopExpiryAlerts.swift */; };
+		AE16E0F3A62344D974DF129C /* LoopKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 2509954985674E6150F6C160 /* LoopKit.framework */; };
+		AEFB1A31999D73967CE0B011 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = D9403F883CAA31D5C60E378F /* Foundation.framework */; };
 		B04E3C5ED32E80EEC213D178 /* LibreLoopPairingService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 693CAA1DD7F8B8662B3ED42B /* LibreLoopPairingService.swift */; };
+		B598B1A3BF95DBF221DE19DB /* RoundWhiteDiscKit in Frameworks */ = {isa = PBXBuildFile; productRef = 3BCF8A4D19616F87A259E2A7 /* RoundWhiteDiscKit */; };
 		B793A348DB4300FC386AF780 /* LibreLoopCGMManagerStateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E9D5D87695F004FCFDA5075 /* LibreLoopCGMManagerStateTests.swift */; };
 		B87069E2100DD9DD3B3B897D /* LibreLoopPairingProgressView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 659E4212E046544D5827E2D1 /* LibreLoopPairingProgressView.swift */; };
 		B9482FD22ADA801566F0AB64 /* LibreLoopUICoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B220641ECD99902008FAC25 /* LibreLoopUICoordinator.swift */; };
+		B98291D3408DFCFB32DD48A8 /* LibreLoopKeychain.swift in Sources */ = {isa = PBXBuildFile; fileRef = D912C6E4A9CF07D06EEF98BA /* LibreLoopKeychain.swift */; };
+		BBFA712380AAB1FC572D3EFE /* FSL3-sensor.png in Resources */ = {isa = PBXBuildFile; fileRef = BBFA712375B13A9543390BC5 /* FSL3-sensor.png */; };
+		BBFA712680AAB1FC572D3F00 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = BBFA712575B13A9543390BC7 /* Assets.xcassets */; };
 		BE0A700C869F5895F33615F5 /* LibreLoopPairingViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = CFFE6D210037B8CD2E390575 /* LibreLoopPairingViewModel.swift */; };
+		BFD2497DBA4E7E7486CA1FB6 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = C0D8A9CDF5F359C66658D0B5 /* Foundation.framework */; };
 		C558A41FBB49E4CFE8C0CD6B /* LibreLoopGlucoseSample.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4916E1858EE487A398829008 /* LibreLoopGlucoseSample.swift */; };
+		C9B75FC5F962F54117076192 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = A11CE5005700000000000001 /* Localizable.xcstrings */; };
 		CA573D22716D6ABB91DDD809 /* LibreLoopCGMManager+Pairing.swift in Sources */ = {isa = PBXBuildFile; fileRef = 587A685A26D1B17F7DC3D2BA /* LibreLoopCGMManager+Pairing.swift */; };
 		CC68FDFD763CAEBE0EDEAC17 /* LoopKitUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = C367DA0B62B4695409E25B11 /* LoopKitUI.framework */; };
+		CCD413A480AAB1FC572D3EFE /* LibreLoopSampleDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CCD413A475B13A9543390BC5 /* LibreLoopSampleDetailView.swift */; };
 		CFB3698FB7B5CABE9B970196 /* LibreLoopScanHelpPagerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DB7D98A40E47D0CE6460DA77 /* LibreLoopScanHelpPagerView.swift */; };
+		D4E62286DBFE79D16108079A /* LibreLoopCGMManager+Sharing.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB43693DD30596E3B9EC9308 /* LibreLoopCGMManager+Sharing.swift */; };
 		D6871631EBD1E5B6B4982BC8 /* LibreLoopCGMManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = EC72E7DAB11D3AC7CA1A10BB /* LibreLoopCGMManager.swift */; };
 		DC0985D2B327ECDEB65D050E /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = D9403F883CAA31D5C60E378F /* Foundation.framework */; };
-		A1B2C3D4E5F6A7B8C9D0E104 /* LibreLoopRuntimeTablesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6A7B8C9D0E103 /* LibreLoopRuntimeTablesView.swift */; };
+		DDA71983DE6586F7D7287426 /* LibreLoopCGMManager+Pairing.swift in Sources */ = {isa = PBXBuildFile; fileRef = 587A685A26D1B17F7DC3D2BA /* LibreLoopCGMManager+Pairing.swift */; };
 		E2D9E490D4E0353E19EA8101 /* LibreLoopApplySensorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 92A9E11E7F5AC7116C0961CC /* LibreLoopApplySensorView.swift */; };
 		EF249A3D6949AF0B1946A1BC /* LibreLoopApplyHelpPagerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 89D578B09FC33C4D5080785A /* LibreLoopApplyHelpPagerView.swift */; };
+		F377E87ED9772F8B6B3B1A6F /* LibreLoopSensorLifecycle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6D0763A875B13A9543390BC5 /* LibreLoopSensorLifecycle.swift */; };
 		F50207048586D79842DEE60F /* LibreLoopUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 5155F4E87FAA05CC59E43F47 /* LibreLoopUI.framework */; };
+		FE4894C6149B9EC8DE7FF025 /* RoundWhiteDiscKit_RoundWhiteDiscKit.bundle in Resources */ = {isa = PBXBuildFile; fileRef = C28EA778E3C9C6EEDC638766 /* RoundWhiteDiscKit_RoundWhiteDiscKit.bundle */; };
+		FEEDB00000000000000000A1 /* LibreLoopStreamDebugView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEEDF00000000000000000A1 /* LibreLoopStreamDebugView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -111,40 +133,43 @@
 		0E8AE34FEA36566EC00522CD /* LibreLoopFileLogger.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LibreLoopFileLogger.swift; sourceTree = "<group>"; };
 		0FA01C45F49004939175846B /* LibreLoopScanSensorView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LibreLoopScanSensorView.swift; sourceTree = "<group>"; };
 		109B5B3F69807E571CA28FE2 /* XCTest.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; path = Platforms/iPhoneOS.platform/Developer/Library/Frameworks/XCTest.framework; sourceTree = DEVELOPER_DIR; };
+		10BBD0FBD5CA8B43B809093D /* LibreLoop-watchOS.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = "LibreLoop-watchOS.framework"; sourceTree = BUILT_PRODUCTS_DIR; };
 		1DC2CFAC1896058703D91850 /* LibreLoopSettingsView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LibreLoopSettingsView.swift; sourceTree = "<group>"; };
 		2509954985674E6150F6C160 /* LoopKit.framework */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.framework; path = LoopKit.framework; sourceTree = BUILT_PRODUCTS_DIR; };
+		3990A12E21F6CD01808865F7 /* Info-watchOS.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = "Info-watchOS.plist"; sourceTree = "<group>"; };
 		3B220641ECD99902008FAC25 /* LibreLoopUICoordinator.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LibreLoopUICoordinator.swift; sourceTree = "<group>"; };
 		3F4B0C80B9E36B43E796748E /* HKUnit.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = HKUnit.swift; sourceTree = "<group>"; };
 		4916E1858EE487A398829008 /* LibreLoopGlucoseSample.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LibreLoopGlucoseSample.swift; sourceTree = "<group>"; };
 		4CAF97214C4FCEF2FEF8F859 /* LibreLoopCGMManager+UI.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = "LibreLoopCGMManager+UI.swift"; sourceTree = "<group>"; };
 		5155F4E87FAA05CC59E43F47 /* LibreLoopUI.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = LibreLoopUI.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		56336E1AA92D6D8AD1335F44 /* LibreLoopLifecycleBar.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LibreLoopLifecycleBar.swift; sourceTree = "<group>"; };
-		BBFA712375B13A9543390BC5 /* FSL3-sensor.png */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = image.png; path = "FSL3-sensor.png"; sourceTree = "<group>"; };
-		BBFA712575B13A9543390BC7 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
-		A11CE5005700000000000001 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
-		A11CE5005700000000000003 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
 		587A685A26D1B17F7DC3D2BA /* LibreLoopCGMManager+Pairing.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = "LibreLoopCGMManager+Pairing.swift"; sourceTree = "<group>"; };
+		5A1B3C5D7E9F0A2B4C6D8E01 /* LibreLoopSimulator.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LibreLoopSimulator.swift; sourceTree = "<group>"; };
 		5D9713A2EE7BAA3A52EC4ADF /* LibreLoopTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = LibreLoopTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		651E3C856170F6BD369EA0DD /* README.md */ = {isa = PBXFileReference; includeInIndex = 1; path = README.md; sourceTree = "<group>"; };
 		659E4212E046544D5827E2D1 /* LibreLoopPairingProgressView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LibreLoopPairingProgressView.swift; sourceTree = "<group>"; };
-		A1B2C3D4E5F6A7B8C9D0E101 /* LibreLoopRuntimeTables.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LibreLoopRuntimeTables.swift; sourceTree = "<group>"; };
-		5A1B3C5D7E9F0A2B4C6D8E01 /* LibreLoopSimulator.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LibreLoopSimulator.swift; sourceTree = "<group>"; };
 		693CAA1DD7F8B8662B3ED42B /* LibreLoopPairingService.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LibreLoopPairingService.swift; sourceTree = "<group>"; };
 		6A64C620E258CF55CE0B0E11 /* LibreLoopCGMManager+Observers.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = "LibreLoopCGMManager+Observers.swift"; sourceTree = "<group>"; };
 		6D0763A875B13A9543390BC5 /* LibreLoopSensorLifecycle.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LibreLoopSensorLifecycle.swift; sourceTree = "<group>"; };
-		AAEC520175B13A9543390BC5 /* LibreLoopExpiryAlerts.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LibreLoopExpiryAlerts.swift; sourceTree = "<group>"; };
 		89D578B09FC33C4D5080785A /* LibreLoopApplyHelpPagerView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LibreLoopApplyHelpPagerView.swift; sourceTree = "<group>"; };
 		8E9D5D87695F004FCFDA5075 /* LibreLoopCGMManagerStateTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LibreLoopCGMManagerStateTests.swift; sourceTree = "<group>"; };
 		8F8206F06769ED487520AF80 /* LibreLoopCGMManagerState.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LibreLoopCGMManagerState.swift; sourceTree = "<group>"; };
-		A1B2C3D4E5F6A7B8C9D0E103 /* LibreLoopRuntimeTablesView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LibreLoopRuntimeTablesView.swift; sourceTree = "<group>"; };
 		92A9E11E7F5AC7116C0961CC /* LibreLoopApplySensorView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LibreLoopApplySensorView.swift; sourceTree = "<group>"; };
 		98F6F316D7DD35C1D94191DD /* LibreLoopRecoveryView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LibreLoopRecoveryView.swift; sourceTree = "<group>"; };
-		CCD413A475B13A9543390BC5 /* LibreLoopSampleDetailView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LibreLoopSampleDetailView.swift; sourceTree = "<group>"; };
-		FEEDF00000000000000000A1 /* LibreLoopStreamDebugView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LibreLoopStreamDebugView.swift; sourceTree = "<group>"; };
+		A11CE5005700000000000001 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
+		A11CE5005700000000000003 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
+		A1B2C3D4E5F6A7B8C9D0E101 /* LibreLoopRuntimeTables.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LibreLoopRuntimeTables.swift; sourceTree = "<group>"; };
+		A1B2C3D4E5F6A7B8C9D0E103 /* LibreLoopRuntimeTablesView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LibreLoopRuntimeTablesView.swift; sourceTree = "<group>"; };
+		AAEC520175B13A9543390BC5 /* LibreLoopExpiryAlerts.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LibreLoopExpiryAlerts.swift; sourceTree = "<group>"; };
+		AB43693DD30596E3B9EC9308 /* LibreLoopCGMManager+Sharing.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = "LibreLoopCGMManager+Sharing.swift"; sourceTree = "<group>"; };
 		B556C4EB4504CA4CFCF51EA2 /* LibreLoop.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = LibreLoop.framework; sourceTree = BUILT_PRODUCTS_DIR; };
+		BBFA712375B13A9543390BC5 /* FSL3-sensor.png */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = image.png; path = "FSL3-sensor.png"; sourceTree = "<group>"; };
+		BBFA712575B13A9543390BC7 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		C0D8A9CDF5F359C66658D0B5 /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = Platforms/WatchOS.platform/Developer/SDKs/WatchOS26.0.sdk/System/Library/Frameworks/Foundation.framework; sourceTree = DEVELOPER_DIR; };
 		C28EA778E3C9C6EEDC638766 /* RoundWhiteDiscKit_RoundWhiteDiscKit.bundle */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = RoundWhiteDiscKit_RoundWhiteDiscKit.bundle; sourceTree = BUILT_PRODUCTS_DIR; };
 		C367DA0B62B4695409E25B11 /* LoopKitUI.framework */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.framework; path = LoopKitUI.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		C648099A49F6685C23CB2FCE /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		CCD413A475B13A9543390BC5 /* LibreLoopSampleDetailView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LibreLoopSampleDetailView.swift; sourceTree = "<group>"; };
 		CFFE6D210037B8CD2E390575 /* LibreLoopPairingViewModel.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LibreLoopPairingViewModel.swift; sourceTree = "<group>"; };
 		D912C6E4A9CF07D06EEF98BA /* LibreLoopKeychain.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LibreLoopKeychain.swift; sourceTree = "<group>"; };
 		D9403F883CAA31D5C60E378F /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS18.0.sdk/System/Library/Frameworks/Foundation.framework; sourceTree = DEVELOPER_DIR; };
@@ -153,6 +178,7 @@
 		EC72E7DAB11D3AC7CA1A10BB /* LibreLoopCGMManager.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LibreLoopCGMManager.swift; sourceTree = "<group>"; };
 		F300289D51824D5C86B99CCE /* LibreLoopSensorMonitor.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LibreLoopSensorMonitor.swift; sourceTree = "<group>"; };
 		F724D2D5A2C640A6A76DE710 /* LibreLoopPlugin.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LibreLoopPlugin.swift; sourceTree = "<group>"; };
+		FEEDF00000000000000000A1 /* LibreLoopStreamDebugView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LibreLoopStreamDebugView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -163,6 +189,17 @@
 				DC0985D2B327ECDEB65D050E /* Foundation.framework in Frameworks */,
 				23C725389FE2AF3D3A0B986D /* LoopKit.framework in Frameworks */,
 				8826F317E30CFA27B8D1B531 /* RoundWhiteDiscKit in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AFC1F3803342D2E40938A34A /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				BFD2497DBA4E7E7486CA1FB6 /* Foundation.framework in Frameworks */,
+				AEFB1A31999D73967CE0B011 /* Foundation.framework in Frameworks */,
+				A8DC342C8D7028D3E33F56F8 /* LoopKit.framework in Frameworks */,
+				B598B1A3BF95DBF221DE19DB /* RoundWhiteDiscKit in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -232,13 +269,12 @@
 			path = LibreLoopUI;
 			sourceTree = "<group>";
 		};
-		BBFA712475B13A9543390BC6 /* Resources */ = {
+		0769E6D2520925718724725F /* watchOS */ = {
 			isa = PBXGroup;
 			children = (
-				BBFA712375B13A9543390BC5 /* FSL3-sensor.png */,
-				BBFA712575B13A9543390BC7 /* Assets.xcassets */,
+				C0D8A9CDF5F359C66658D0B5 /* Foundation.framework */,
 			);
-			path = Resources;
+			name = watchOS;
 			sourceTree = "<group>";
 		};
 		097D0DEEAE5496094D5F3C2C = {
@@ -263,6 +299,7 @@
 				109B5B3F69807E571CA28FE2 /* XCTest.framework */,
 				E14E970D593C49F32CB67DB8 /* iOS */,
 				C28EA778E3C9C6EEDC638766 /* RoundWhiteDiscKit_RoundWhiteDiscKit.bundle */,
+				0769E6D2520925718724725F /* watchOS */,
 			);
 			name = Frameworks;
 			sourceTree = "<group>";
@@ -285,6 +322,7 @@
 				FC4B1A6CB23FC260767D4563 /* Pairing */,
 				C092CC8E7D0DFA608FB77969 /* Sensor */,
 				A11CE5005700000000000001 /* Localizable.xcstrings */,
+				3990A12E21F6CD01808865F7 /* Info-watchOS.plist */,
 			);
 			name = LibreLoop;
 			path = LibreLoop;
@@ -307,6 +345,7 @@
 				5155F4E87FAA05CC59E43F47 /* LibreLoopUI.framework */,
 				E628917C8E389EE6286D8CBB /* LibreLoopPlugin.loopplugin */,
 				5D9713A2EE7BAA3A52EC4ADF /* LibreLoopTests.xctest */,
+				10BBD0FBD5CA8B43B809093D /* LibreLoop-watchOS.framework */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -336,9 +375,19 @@
 				6A64C620E258CF55CE0B0E11 /* LibreLoopCGMManager+Observers.swift */,
 				EC72E7DAB11D3AC7CA1A10BB /* LibreLoopCGMManager.swift */,
 				8F8206F06769ED487520AF80 /* LibreLoopCGMManagerState.swift */,
+				AB43693DD30596E3B9EC9308 /* LibreLoopCGMManager+Sharing.swift */,
 			);
 			name = LibreLoopCGMManager;
 			path = LibreLoopCGMManager;
+			sourceTree = "<group>";
+		};
+		BBFA712475B13A9543390BC6 /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				BBFA712375B13A9543390BC5 /* FSL3-sensor.png */,
+				BBFA712575B13A9543390BC7 /* Assets.xcassets */,
+			);
+			path = Resources;
 			sourceTree = "<group>";
 		};
 		C092CC8E7D0DFA608FB77969 /* Sensor */ = {
@@ -394,6 +443,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		3AF4FBBFB526EE824E072511 /* Headers */ = {
+			isa = PBXHeadersBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		569CF2CCE1770A1863A55F0D /* Headers */ = {
 			isa = PBXHeadersBuildPhase;
 			buildActionMask = 2147483647;
@@ -430,6 +486,27 @@
 			);
 			productName = LibreLoop;
 			productReference = B556C4EB4504CA4CFCF51EA2 /* LibreLoop.framework */;
+			productType = "com.apple.product-type.framework";
+		};
+		928B500866C19C537663AFF0 /* LibreLoop-watchOS */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 0B6DB4A93F424C1FE5E1FBB5 /* Build configuration list for PBXNativeTarget "LibreLoop-watchOS" */;
+			buildPhases = (
+				3AF4FBBFB526EE824E072511 /* Headers */,
+				CAC4B2E7AD8035C1700C38CA /* Sources */,
+				AFC1F3803342D2E40938A34A /* Frameworks */,
+				9A76D2463098033B37A437D5 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = "LibreLoop-watchOS";
+			packageProductDependencies = (
+				3BCF8A4D19616F87A259E2A7 /* RoundWhiteDiscKit */,
+			);
+			productName = "LibreLoop-watchOS";
+			productReference = 10BBD0FBD5CA8B43B809093D /* LibreLoop-watchOS.framework */;
 			productType = "com.apple.product-type.framework";
 		};
 		9B99426241993339ED0578BE /* LibreLoopUI */ = {
@@ -545,6 +622,7 @@
 				9B99426241993339ED0578BE /* LibreLoopUI */,
 				B2EABFEC645A3969B0B548ED /* LibreLoopPlugin */,
 				DBC1BA591653686BF48EE7C1 /* LibreLoopTests */,
+				928B500866C19C537663AFF0 /* LibreLoop-watchOS */,
 			);
 		};
 /* End PBXProject section */
@@ -563,6 +641,15 @@
 			files = (
 				75DE5549CD1B188D7FCB2E63 /* RoundWhiteDiscKit_RoundWhiteDiscKit.bundle in Resources */,
 				A11CE5005700000000000002 /* Localizable.xcstrings in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		9A76D2463098033B37A437D5 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				FE4894C6149B9EC8DE7FF025 /* RoundWhiteDiscKit_RoundWhiteDiscKit.bundle in Resources */,
+				C9B75FC5F962F54117076192 /* Localizable.xcstrings in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -612,6 +699,7 @@
 				70BCAB4E71383256521B6B16 /* LibreLoopSensorLifecycle.swift in Sources */,
 				AAEC520180AAB1FC572D3EFE /* LibreLoopExpiryAlerts.swift in Sources */,
 				6B0D33487C1AB1FC572D3EFE /* LibreLoopSensorMonitor.swift in Sources */,
+				D4E62286DBFE79D16108079A /* LibreLoopCGMManager+Sharing.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -633,6 +721,28 @@
 				CFB3698FB7B5CABE9B970196 /* LibreLoopScanHelpPagerView.swift in Sources */,
 				6C46C21E7598A4B841635874 /* LibreLoopScanSensorView.swift in Sources */,
 				5FD2DEE062A70E7BC5ABAB10 /* LibreLoopSettingsView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		CAC4B2E7AD8035C1700C38CA /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				5BFC4CE473AC203FC057BEBD /* HKUnit.swift in Sources */,
+				88758552815B8D800862A25E /* LibreLoopFileLogger.swift in Sources */,
+				50B2171FE0B54EBBF905ED31 /* LibreLoopCGMManager+Observers.swift in Sources */,
+				336EAF6F8E09649537A7BFEB /* LibreLoopCGMManager.swift in Sources */,
+				9668C1225A4A2FBE3017D83F /* LibreLoopCGMManagerState.swift in Sources */,
+				DDA71983DE6586F7D7287426 /* LibreLoopCGMManager+Pairing.swift in Sources */,
+				B98291D3408DFCFB32DD48A8 /* LibreLoopKeychain.swift in Sources */,
+				942C927027725B2CC14F0DA8 /* LibreLoopPairingService.swift in Sources */,
+				1B2CB89A0B8926DDDDE739C1 /* LibreLoopRuntimeTables.swift in Sources */,
+				1DFD71DFF2E2458B0088F398 /* LibreLoopSimulator.swift in Sources */,
+				71CA080C6FB01FF82F6CAD30 /* LibreLoopGlucoseSample.swift in Sources */,
+				F377E87ED9772F8B6B3B1A6F /* LibreLoopSensorLifecycle.swift in Sources */,
+				5A4378CDA9C6F49618513DBB /* LibreLoopExpiryAlerts.swift in Sources */,
+				8D0AEFF7F5DBB7EA4365A8A2 /* LibreLoopSensorMonitor.swift in Sources */,
+				4E11B70C71B2F5ABA8B438AE /* LibreLoopCGMManager+Sharing.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -697,6 +807,65 @@
 				TARGETED_DEVICE_FAMILY = 1;
 				VERSIONING_SYSTEM = "apple-generic";
 				VERSION_INFO_PREFIX = "";
+			};
+			name = Debug;
+		};
+		1BADE601F619C8850AF3878C /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEFINES_MODULE = YES;
+				DYLIB_COMPATIBILITY_VERSION = 1;
+				DYLIB_CURRENT_VERSION = 1;
+				DYLIB_INSTALL_NAME_BASE = "@rpath";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "LibreLoop/Info-watchOS.plist";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "Copyright © 2026 LoopKit Authors. All rights reserved.";
+				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Frameworks";
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @loader_path/Frameworks";
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = org.loopkit.LibreLoop;
+				PRODUCT_NAME = LibreLoop;
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "watchos watchsimulator";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				VALIDATE_PRODUCT = YES;
+				VERSIONING_SYSTEM = "apple-generic";
+				VERSION_INFO_PREFIX = "";
+				WATCHOS_DEPLOYMENT_TARGET = 10.6;
+			};
+			name = Release;
+		};
+		200DCA9D0FC353801CB42DA6 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEFINES_MODULE = YES;
+				DYLIB_COMPATIBILITY_VERSION = 1;
+				DYLIB_CURRENT_VERSION = 1;
+				DYLIB_INSTALL_NAME_BASE = "@rpath";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "LibreLoop/Info-watchOS.plist";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "Copyright © 2026 LoopKit Authors. All rights reserved.";
+				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Frameworks";
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @loader_path/Frameworks";
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = org.loopkit.LibreLoop;
+				PRODUCT_NAME = LibreLoop;
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "watchos watchsimulator";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				VERSIONING_SYSTEM = "apple-generic";
+				VERSION_INFO_PREFIX = "";
+				WATCHOS_DEPLOYMENT_TARGET = 10.6;
 			};
 			name = Debug;
 		};
@@ -1003,6 +1172,15 @@
 			buildConfigurations = (
 				B5BA52385368E2AA2D566639 /* Debug */,
 				C3B38498C1AE218A0342E677 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		0B6DB4A93F424C1FE5E1FBB5 /* Build configuration list for PBXNativeTarget "LibreLoop-watchOS" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				1BADE601F619C8850AF3878C /* Release */,
+				200DCA9D0FC353801CB42DA6 /* Debug */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

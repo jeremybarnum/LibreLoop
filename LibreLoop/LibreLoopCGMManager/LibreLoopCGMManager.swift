@@ -3,7 +3,9 @@ import HealthKit
 import RoundWhiteDiscKit
 import LoopKit
 import os.log
+#if os(iOS)
 import UIKit
+#endif
 
 
 public final class LibreLoopCGMManager: CGMManager {
@@ -531,10 +533,12 @@ public final class LibreLoopCGMManager: CGMManager {
         let scanner = Self.sharedScanner
         // Tell iOS to wake us when our peripheral comes into range or
         // disconnects so we don't have to actively scan to notice.
+        #if os(iOS)   // SENSORLOAN (prototype): not on watchOS
         if let id = state.peripheralID {
             scanner.registerForConnectionEvents(peripheralIDs: [id])
             llog("registered for connection events on peripheral \(id.uuidString)")
         }
+        #endif
         startEventListener(on: scanner)
         return scanner
     }()
@@ -723,6 +727,7 @@ public final class LibreLoopCGMManager: CGMManager {
     }
 
     private func observeAppLifecycle() {
+        #if os(iOS)   // SENSORLOAN (prototype): the watch has no UIApplication
         let nc = NotificationCenter.default
         let names: [(Notification.Name, String)] = [
             (UIApplication.willResignActiveNotification, "willResignActive"),
@@ -738,6 +743,7 @@ public final class LibreLoopCGMManager: CGMManager {
                 llog("app lifecycle: \(label) (monitor=\(self.monitor != nil ? "alive" : "nil"), reconnecting=\(self.isReconnecting), latestReading=\(self.state.latestReadingTimestamp.map { Int(Date().timeIntervalSince($0)) }.map { "\($0)s ago" } ?? "never"))")
             }
         }
+        #endif
     }
 
     deinit {
@@ -764,7 +770,7 @@ public final class LibreLoopCGMManager: CGMManager {
         // Saved sensor state restored -> kick off a connect attempt so we
         // start receiving glucose without waiting for Loop's next poll.
         // Same disconnect path is reused; gated on having a saved blePIN.
-        if state.blePIN != nil && state.sensorSerial != nil {
+        if state.blePIN != nil && state.sensorSerial != nil && !state.controlReleased {   // SENSORLOAN (prototype)
             // Touch the lazy scanner so its central manager is created
             // before iOS expects to deliver willRestoreState. The
             // restoration listener is wired in the scanner accessor.
@@ -789,7 +795,7 @@ public final class LibreLoopCGMManager: CGMManager {
         //      scheduleReconnect, so recovery is fully automatic.
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
-            if self.monitor == nil, self.state.blePIN != nil {
+            if self.monitor == nil, self.state.blePIN != nil, !self.state.controlReleased {   // SENSORLOAN (prototype)
                 self.scheduleReconnect()
             } else if self.isConnectedButMute {
                 self.forceDisconnectForMuteRecovery()
