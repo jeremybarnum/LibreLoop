@@ -15,8 +15,8 @@ enum LibreLoopSimulator {
 
     static var baseURL: URL {
         #if LIBRE3SIM_DEVICE && !targetEnvironment(simulator)
-        // SENSORLOAN (trial): a real phone reaches the emulator on the bench Raspberry Pi over Wi-Fi.
-        return URL(string: ProcessInfo.processInfo.environment["LIBRE3SIM_URL"] ?? "http://podsim.local:8090")!
+        // SENSORLOAN (trial): a real phone reaches the emulator on the bench Raspberry Pi over Wi-Fi (its address on the office network; podsim.local does not resolve there).
+        return URL(string: ProcessInfo.processInfo.environment["LIBRE3SIM_URL"] ?? "http://100.67.249.133:8090")!
         #else
         return URL(string: ProcessInfo.processInfo.environment["LIBRE3SIM_URL"] ?? "http://127.0.0.1:8080")!
         #endif
