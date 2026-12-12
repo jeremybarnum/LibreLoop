@@ -100,6 +100,12 @@ public final class LibreLoopSensorMonitor: @unchecked Sendable {
         let crypto = try DataPlaneCrypto(kEnc: kEnc, ivEnc: ivEnc)
         self.crypto = crypto
         self.decoder = DataPlaneDecoder(crypto: crypto)
+        BenchStayRunning.shared.adopt(self)   // BENCH CHECK 6
+    }
+
+    /// BENCH CHECK 6: one small read of the sensor, for the Bluetooth event its answer brings.
+    func benchRead() async throws {
+        _ = try await session.readPatchStatus()
     }
 
     public func setHandlers(onReading: @escaping ReadingHandler,
@@ -702,4 +708,131 @@ extension LibreLoopSensorMonitor {
     static func make(scanner: SensorScannerNG, session: SensorSession, kEnc: Data, ivEnc: Data) throws -> LibreLoopSensorMonitor {
         try LibreLoopSensorMonitor(scanner: scanner, session: session, kEnc: kEnc, ivEnc: ivEnc)
     }
+}
+
+
+/// BENCH CHECK 6 (sensor loan trial, not for a pull request): can the watch app stay running behind the
+/// clock? While switched on, the sensor is read every 8 s. Each answer is a Bluetooth event, and the watch's
+/// Bluetooth service keeps the app running about 10 s after each one, so the app should not be suspended
+/// between the sensor's own packets a minute apart. One process hold stands behind the reads; when the
+/// watch ends it, another is taken only after a read has been answered on time, never while the app is
+/// running on borrowed seconds. Switched by the watch app with the notification
+/// "LibreLoopBenchStayRunning", userInfo ["on": Bool].
+final class BenchStayRunning: @unchecked Sendable {
+    static let shared = BenchStayRunning()
+    static let gap: TimeInterval = 8
+
+    private let lock = NSLock()
+    private weak var monitor: LibreLoopSensorMonitor?
+    private var on = false
+    private var loop: Task<Void, Never>?
+    private var letGoOfHold: (() -> Void)?
+    private var holds = 0
+    private var reads = 0
+
+    private init() {
+        NotificationCenter.default.addObserver(forName: Notification.Name("LibreLoopBenchStayRunning"), object: nil, queue: nil) { [weak self] note in
+            self?.set((note.userInfo?["on"] as? Bool) ?? false)
+        }
+    }
+
+    func adopt(_ monitor: LibreLoopSensorMonitor) {
+        lock.lock(); self.monitor = monitor; lock.unlock()
+    }
+
+    private func set(_ nowOn: Bool) {
+        lock.lock()
+        let was = on
+        on = nowOn
+        let oldLoop = loop
+        let letGo = letGoOfHold
+        if !nowOn { loop = nil; letGoOfHold = nil }
+        lock.unlock()
+        guard was != nowOn else { return }
+        if nowOn {
+            llog("[stay] on: a read every \(Int(Self.gap)) s")
+            takeHoldIfNone(why: "switched on")
+            let task = Task<Void, Never> { [weak self] in
+                guard let self else { return }
+                await self.run()
+            }
+            lock.lock(); loop = task; lock.unlock()
+        } else {
+            oldLoop?.cancel()
+            letGo?()
+            llog("[stay] off")
+        }
+    }
+
+    private func run() async {
+        var due = Date().addingTimeInterval(Self.gap)
+        while !Task.isCancelled {
+            let wait = due.timeIntervalSinceNow
+            if wait > 0 { try? await Task.sleep(nanoseconds: UInt64(wait * 1_000_000_000)) }
+            if Task.isCancelled { return }
+            let late = Date().timeIntervalSince(due)
+            if late > 3 {
+                // The app was suspended: the chain broke. No read and no hold now; start the gap again.
+                llog(String(format: "[stay] chain broken: the read came due %.0f s ago, the app had been suspended", late))
+                due = Date().addingTimeInterval(Self.gap)
+                continue
+            }
+            lock.lock(); let monitor = self.monitor; reads += 1; let n = reads; lock.unlock()
+            guard let monitor else {
+                llog("[stay] read #\(n) skipped: no sensor link")
+                due = Date().addingTimeInterval(Self.gap)
+                continue
+            }
+            let asked = Date()
+            do {
+                try await monitor.benchRead()
+                llog(String(format: "[stay] read #%d answered in %.2f s", n, Date().timeIntervalSince(asked)))
+                takeHoldIfNone(why: "read #\(n) answered")
+            } catch {
+                llog(String(format: "[stay] read #%d failed after %.2f s: %@", n, Date().timeIntervalSince(asked), String(describing: error)))
+            }
+            due = Date().addingTimeInterval(Self.gap)
+        }
+    }
+
+    private func takeHoldIfNone(why: String) {
+        lock.lock()
+        guard on, letGoOfHold == nil else { lock.unlock(); return }
+        holds += 1
+        let n = holds
+        let gate = DispatchSemaphore(value: 0)
+        letGoOfHold = { gate.signal() }
+        lock.unlock()
+
+        let asked = Date()
+        let ended = BenchHoldEnd()
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            ProcessInfo.processInfo.performExpiringActivity(withReason: "bench check 6 hold \(n)") { expired in
+                if expired {
+                    // Refused (the only call) or ended by the watch (the granted call below returns now).
+                    if ended.setIfFirst() {
+                        llog(String(format: "[stay] hold #%d (%@) ended by the watch %.1f s after it was asked for", n, why, Date().timeIntervalSince(asked)))
+                        self?.holdGone()
+                    }
+                    gate.signal()
+                    return
+                }
+                gate.wait()
+                if ended.setIfFirst() {
+                    llog(String(format: "[stay] hold #%d (%@) let go after %.1f s", n, why, Date().timeIntervalSince(asked)))
+                    self?.holdGone()
+                }
+            }
+        }
+    }
+
+    private func holdGone() {
+        lock.lock(); letGoOfHold = nil; lock.unlock()
+    }
+}
+
+private final class BenchHoldEnd: @unchecked Sendable {
+    private let lock = NSLock()
+    private var done = false
+    func setIfFirst() -> Bool { lock.lock(); defer { lock.unlock() }; if done { return false }; done = true; return true }
 }
