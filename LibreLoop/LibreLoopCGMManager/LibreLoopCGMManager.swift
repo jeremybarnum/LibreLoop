@@ -80,6 +80,8 @@ public final class LibreLoopCGMManager: CGMManager {
     /// events within 100ms) into a single attempt -- without this we'd
     /// rapidly cancel and respawn Tasks for every event in the burst.
     var lastReconnectAttemptStartedAt: Date?
+    /// SENSORLOAN (trial): one re-arm after a failed connect is already waiting.
+    var failedConnectRearmPending = false
     /// Minimum wall-clock interval between consecutive reconnect
     /// attempts. CB's central.connect is idempotent on its own side, so
     /// our rapid re-calls weren't helping iOS reconnect any faster -- they
@@ -596,8 +598,17 @@ public final class LibreLoopCGMManager: CGMManager {
             // guard, won't spawn a duplicate while a handshake is in
             // flight. A failed connect means no session was built, so
             // there's nothing in flight to unwind anyway.
-            if p.identifier == self.state.peripheralID {
-                self.scheduleReconnect()
+            // SENSORLOAN (trial): a connect the system refuses at once fails again at once (on the
+            // watch an app has two connections; the pod and this sensor's pending connect use
+            // both). Re-arming inside the callback looped about a thousand times a second and got
+            // the Bluetooth service's log quarantined. Re-arm once, a second later.
+            if p.identifier == self.state.peripheralID, !self.failedConnectRearmPending {
+                self.failedConnectRearmPending = true
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
+                    guard let self else { return }
+                    self.failedConnectRearmPending = false
+                    self.scheduleReconnect()
+                }
             }
         case .didDisconnect(let p, let err):
             llog("ble: didDisconnect \(p.identifier.uuidString) error=\(err?.localizedDescription ?? "nil")")
