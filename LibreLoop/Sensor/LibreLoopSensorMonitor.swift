@@ -179,7 +179,29 @@ public final class LibreLoopSensorMonitor: @unchecked Sendable {
             guard let self else { return }
             llog("monitor starting; refreshing post-auth notifications")
             self.emitStatus("Refreshing notifications")
-            let refreshOK = await self.refreshPostAuthNotifications()
+            // Listen before the notifications are switched on. The sensor sends its
+            // latest reading the moment the glucose notification is enabled, seconds
+            // before the refresh below returns; a listener opened afterwards never
+            // sees it. On a link the sensor ends after a minute (real sensor on the
+            // watch, 2026-12-12) that reading is the only one the link offers.
+            let stream = self.session.notifications()
+            let consumer = Task { [weak self] () -> Int in
+                var eventCount = 0
+                for await event in stream {
+                    guard let self else { break }
+                    eventCount += 1
+                    llog("notify #\(eventCount) char=\(event.characteristic.uuidString) len=\(event.fragment.count)")
+                    BenchStayRunning.shared.noteEvent(event.characteristic)   // BENCH CHECK 7
+                    self.handle(event)
+                    if Task.isCancelled { break }
+                }
+                return eventCount
+            }
+            let refreshOK = await withTaskCancellationHandler {
+                await self.refreshPostAuthNotifications()
+            } onCancel: {
+                consumer.cancel()
+            }
             // If this monitor was stopped while the (not cancellation-aware)
             // CCCD refresh was still awaiting its acks, it has been superseded
             // by a newer connection. Bail before touching the link: otherwise
@@ -189,6 +211,7 @@ public final class LibreLoopSensorMonitor: @unchecked Sendable {
             // 15:53: a refresh started at :37, monitor stopped at :47, refresh
             // failed at :53 and dropped the fresh attempt mid-connect).
             if Task.isCancelled {
+                consumer.cancel()
                 llog("monitor superseded during CCCD refresh; not touching the link")
                 return
             }
@@ -211,6 +234,7 @@ public final class LibreLoopSensorMonitor: @unchecked Sendable {
                 // Critically, a half-set-up link can stay connected while the
                 // regular-data channels (glucose/patchStatus) never armed, so iOS
                 // gets no notification to wake us on: closing avoids that dead state.
+                consumer.cancel()
                 self.scanner.cancelConnection(self.session.peripheral)
                 self.lock.lock()
                 let handler = self.disconnectHandler
@@ -227,16 +251,13 @@ public final class LibreLoopSensorMonitor: @unchecked Sendable {
             self.lock.unlock()
             ready?()
             await BenchStayRunning.shared.monitorReady(self)   // BENCH CHECK 7
-            llog("monitor consuming session.notifications()")
+            llog("monitor ready; notifications consumed since before the CCCD refresh")
             self.emitStatus("Waiting for first reading")
             self.startSilenceWatchdog()
-            var eventCount = 0
-            for await event in self.session.notifications() {
-                eventCount += 1
-                llog("notify #\(eventCount) char=\(event.characteristic.uuidString) len=\(event.fragment.count)")
-                BenchStayRunning.shared.noteEvent(event.characteristic)   // BENCH CHECK 7
-                self.handle(event)
-                if Task.isCancelled { break }
+            let eventCount = await withTaskCancellationHandler {
+                await consumer.value
+            } onCancel: {
+                consumer.cancel()
             }
             self.stopSilenceWatchdog()
             llog("monitor notification stream ended after \(eventCount) events; invoking disconnect handler")
