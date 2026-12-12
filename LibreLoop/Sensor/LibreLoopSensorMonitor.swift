@@ -2,6 +2,7 @@ import Foundation
 import CoreBluetooth
 import RoundWhiteDiscKit
 import os.log
+import UserNotifications
 
 
 /// Developer-facing runtime flags persisted in UserDefaults.
@@ -100,12 +101,28 @@ public final class LibreLoopSensorMonitor: @unchecked Sendable {
         let crypto = try DataPlaneCrypto(kEnc: kEnc, ivEnc: ivEnc)
         self.crypto = crypto
         self.decoder = DataPlaneDecoder(crypto: crypto)
-        BenchStayRunning.shared.adopt(self)   // BENCH CHECK 6
+        BenchStayRunning.shared.adopt(self)   // BENCH CHECK 7
     }
 
     /// BENCH CHECK 6: one small read of the sensor, for the Bluetooth event its answer brings.
     func benchRead() async throws {
         _ = try await session.readPatchStatus()
+    }
+
+    /// BENCH CHECK 7: the sensor's notifications other than the reading itself. Quiet turns them off, so
+    /// the sensor pushes only the reading (two packets a minute) and patch status comes by the 8-s read.
+    static let benchQuietable: [CBUUID] = [
+        LibreSensorGATT.Char.patchStatus, LibreSensorGATT.Char.clinicalData, LibreSensorGATT.Char.historicData,
+        LibreSensorGATT.Char.eventLog, LibreSensorGATT.Char.factoryData,
+    ]
+
+    func benchSetQuiet(_ quiet: Bool) async {
+        var failed: [String] = []
+        for uuid in Self.benchQuietable {
+            do { try await session.setNotify(!quiet, for: uuid, timeout: 5) }
+            catch { failed.append("\(uuid.uuidString.prefix(8)): \(error)") }
+        }
+        llog("[stay] notifications other than the reading turned \(quiet ? "off" : "back on")" + (failed.isEmpty ? "" : "; failed: \(failed.joined(separator: ", "))"))
     }
 
     public func setHandlers(onReading: @escaping ReadingHandler,
@@ -209,6 +226,7 @@ public final class LibreLoopSensorMonitor: @unchecked Sendable {
             let ready = self.readyHandler
             self.lock.unlock()
             ready?()
+            await BenchStayRunning.shared.monitorReady(self)   // BENCH CHECK 7
             llog("monitor consuming session.notifications()")
             self.emitStatus("Waiting for first reading")
             self.startSilenceWatchdog()
@@ -216,11 +234,13 @@ public final class LibreLoopSensorMonitor: @unchecked Sendable {
             for await event in self.session.notifications() {
                 eventCount += 1
                 llog("notify #\(eventCount) char=\(event.characteristic.uuidString) len=\(event.fragment.count)")
+                BenchStayRunning.shared.noteEvent(event.characteristic)   // BENCH CHECK 7
                 self.handle(event)
                 if Task.isCancelled { break }
             }
             self.stopSilenceWatchdog()
             llog("monitor notification stream ended after \(eventCount) events; invoking disconnect handler")
+            BenchStayRunning.shared.linkEnded()   // BENCH CHECK 7
             self.lock.lock()
             let handler = self.disconnectHandler
             self.lock.unlock()
@@ -711,6 +731,10 @@ extension LibreLoopSensorMonitor {
 }
 
 
+/// BENCH CHECK 7 adds: while switched on, every sensor notification other than the reading is turned off
+/// (patch status still comes, by the read), the reading's packets are counted, and when the link is lost
+/// the watch shows a notification asking for a sysdiagnose, so the Bluetooth log still holds the moment.
+///
 /// BENCH CHECK 6 (sensor loan trial, not for a pull request): can the watch app stay running behind the
 /// clock? While switched on, the sensor is read every 8 s. Each answer is a Bluetooth event, and the watch's
 /// Bluetooth service keeps the app running about 10 s after each one, so the app should not be suspended
@@ -729,6 +753,9 @@ final class BenchStayRunning: @unchecked Sendable {
     private var letGoOfHold: (() -> Void)?
     private var holds = 0
     private var reads = 0
+    private var readingPackets = 0
+    private var otherEvents = 0
+    private var onSince: Date?
 
     private init() {
         NotificationCenter.default.addObserver(forName: Notification.Name("LibreLoopBenchStayRunning"), object: nil, queue: nil) { [weak self] note in
@@ -749,6 +776,11 @@ final class BenchStayRunning: @unchecked Sendable {
         if !nowOn { loop = nil; letGoOfHold = nil }
         lock.unlock()
         guard was != nowOn else { return }
+        lock.lock()
+        let monitorNow = monitor
+        if nowOn { readingPackets = 0; otherEvents = 0; onSince = Date() }
+        lock.unlock()
+        Task { await monitorNow?.benchSetQuiet(nowOn) }
         if nowOn {
             llog("[stay] on: a read every \(Int(Self.gap)) s")
             takeHoldIfNone(why: "switched on")
@@ -761,6 +793,43 @@ final class BenchStayRunning: @unchecked Sendable {
             oldLoop?.cancel()
             letGo?()
             llog("[stay] off")
+        }
+    }
+
+    /// A new link while switched on: quiet it as well.
+    func monitorReady(_ monitor: LibreLoopSensorMonitor) async {
+        lock.lock(); let isOn = on; lock.unlock()
+        if isOn { await monitor.benchSetQuiet(true) }
+    }
+
+    func noteEvent(_ uuid: CBUUID) {
+        lock.lock()
+        guard on else { lock.unlock(); return }
+        let isReading = uuid == LibreSensorGATT.Char.glucoseData
+        if isReading { readingPackets += 1 } else { otherEvents += 1 }
+        let n = readingPackets, other = otherEvents, r = reads
+        let minutes = onSince.map { Date().timeIntervalSince($0) / 60 } ?? 0
+        lock.unlock()
+        if isReading && n % 20 == 0 {
+            llog(String(format: "[stay] count: %d reading packets in %.0f min since on; %d other events (read answers and anything else); %d reads", n, minutes, other, r))
+        }
+    }
+
+    func linkEnded() {
+        lock.lock()
+        guard on else { lock.unlock(); return }
+        let n = readingPackets, other = otherEvents
+        let minutes = onSince.map { Date().timeIntervalSince($0) / 60 } ?? 0
+        lock.unlock()
+        let line = String(format: "sensor link lost after %d reading packets in %.0f min (%d other events)", n, minutes, other)
+        llog("[stay] " + line)
+        let content = UNMutableNotificationContent()
+        content.title = "Bench check 7: sensor link lost"
+        content.body = "Take a watch sysdiagnose now. " + line
+        content.sound = .default
+        let request = UNNotificationRequest(identifier: "bench-check-7-link-lost", content: content, trigger: nil)
+        UNUserNotificationCenter.current().add(request) { error in
+            llog("[stay] link-lost notification " + (error.map { "failed: \($0)" } ?? "posted"))
         }
     }
 
@@ -807,7 +876,7 @@ final class BenchStayRunning: @unchecked Sendable {
         let asked = Date()
         let ended = BenchHoldEnd()
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            ProcessInfo.processInfo.performExpiringActivity(withReason: "bench check 6 hold \(n)") { expired in
+            ProcessInfo.processInfo.performExpiringActivity(withReason: "bench check 7 hold \(n)") { expired in
                 if expired {
                     // Refused (the only call) or ended by the watch (the granted call below returns now).
                     if ended.setIfFirst() {
