@@ -788,7 +788,7 @@ final class BenchStayRunning: @unchecked Sendable {
     static let gap: TimeInterval = 8
     /// BENCH CHECK 8: the manager swap. With the reading every minute (check 9 off) it comes after 15
     /// readings; with the 5-minute reading (check 9 on) after the fourth one, once per launch.
-    static let swapAfterPackets = 30
+    static let swapAfterPackets = 16   // 8 readings, so a sysdiagnose 12 minutes later still holds the lines from before
     static let swapAfterTakes = 4
     static let swapEnabled = true
     private var swapDone = false
@@ -798,7 +798,7 @@ final class BenchStayRunning: @unchecked Sendable {
     /// reading against a limit of about 200 per launch of the app; answers to reads are not counted.
     /// So the reading's notifications stay off, and are switched on only when a reading is due and
     /// off again as soon as one has arrived. The 8-s reads keep the app running in between, as before.
-    static let fiveMinute = true
+    static let fiveMinute = false   // off: the real sensor ends a link whose reading notifications are off (loan 232)
     static let takeEvery: TimeInterval = 300
     /// How long after the sensor's minute turns a reading is asked for.
     static let afterTick: TimeInterval = 15
