@@ -766,6 +766,8 @@ extension LibreLoopSensorMonitor {
 final class BenchStayRunning: @unchecked Sendable {
     static let shared = BenchStayRunning()
     static let gap: TimeInterval = 8
+    /// BENCH CHECK 8: 15 readings.
+    static let swapAfterPackets = 30
 
     private let lock = NSLock()
     private weak var monitor: LibreLoopSensorMonitor?
@@ -831,6 +833,12 @@ final class BenchStayRunning: @unchecked Sendable {
         let n = readingPackets, other = otherEvents, r = reads
         let minutes = onSince.map { Date().timeIntervalSince($0) / 60 } ?? 0
         lock.unlock()
+        // BENCH CHECK 8: after 15 readings behind the clock (two packets each), swap the sensor's
+        // Bluetooth manager once, to see whether the watch's background packet count starts again.
+        if isReading && n == Self.swapAfterPackets {
+            llog("[swap] \(n) reading packets behind the clock: replacing the sensor's Bluetooth manager")
+            LibreLoopCGMManager.benchSwapCentral()
+        }
         if isReading && n % 20 == 0 {
             llog(String(format: "[stay] count: %d reading packets in %.0f min since on; %d other events (read answers and anything else); %d reads", n, minutes, other, r))
         }

@@ -531,6 +531,11 @@ public final class LibreLoopCGMManager: CGMManager {
         return SensorScannerNG(configuration: .background(restorationIdentifier: restorationIdentifier))
     }()
 
+    /// BENCH CHECK 8 (sensor loan trial, not for a pull request): replace the sensor's Bluetooth manager.
+    static func benchSwapCentral() {
+        sharedScanner.benchReplaceCentral { llog($0) }
+    }
+
     public lazy var scanner: SensorScannerNG = {
         let scanner = Self.sharedScanner
         // Tell iOS to wake us when our peripheral comes into range or
