@@ -116,6 +116,24 @@ public final class LibreLoopSensorMonitor: @unchecked Sendable {
         LibreSensorGATT.Char.eventLog, LibreSensorGATT.Char.factoryData,
     ]
 
+    /// BENCH CHECK 9: the reading's own notifications. While they are held off, the silence watchdog
+    /// leaves them alone.
+    private var benchGlucoseHeld = false
+
+    func benchGlucose(_ on: Bool) async -> Bool {
+        lock.lock()
+        benchGlucoseHeld = !on
+        if on { lastGlucoseAt = Date() }
+        lock.unlock()
+        do {
+            try await session.setNotify(on, for: LibreSensorGATT.Char.glucoseData, timeout: 5)
+            return true
+        } catch {
+            llog("[five] the reading's notifications \(on ? "on" : "off") failed: \(error)")
+            return false
+        }
+    }
+
     func benchSetQuiet(_ quiet: Bool) async {
         var failed: [String] = []
         for uuid in Self.benchQuietable {
@@ -297,6 +315,7 @@ public final class LibreLoopSensorMonitor: @unchecked Sendable {
                 self.lock.lock()
                 let psLast = self.lastPatchStatusAt
                 let glLast = self.lastGlucoseAt
+                let glucoseHeld = self.benchGlucoseHeld   // BENCH CHECK 9
                 self.lock.unlock()
                 let t = Date()
                 let psQuiet = psLast.map { t.timeIntervalSince($0) } ?? .greatestFiniteMagnitude
@@ -323,7 +342,7 @@ public final class LibreLoopSensorMonitor: @unchecked Sendable {
                     self.lock.unlock()
                 }
 
-                if glQuiet >= 150 {
+                if glQuiet >= 150 && !glucoseHeld {
                     llog("glucose quiet \(Int(glQuiet))s; targeted CCCD re-arm")
                     try? await self.session.refreshDataPlaneNotifications(
                         characteristics: [LibreSensorGATT.Char.glucoseData],
@@ -594,6 +613,7 @@ public final class LibreLoopSensorMonitor: @unchecked Sendable {
                 lastGlucoseAt = event.receivedAt   // feed the silence watchdog
                 lock.unlock()
                 lcHandler?(reading.lifeCount)
+                BenchStayRunning.shared.noteReading(lifeCount: reading.lifeCount, at: event.receivedAt)   // BENCH CHECK 9
                 if let sample = Self.makeSample(from: reading, assessment: assessment, receivedAt: event.receivedAt) {
                     lock.lock()
                     let handler = readingHandler
@@ -766,8 +786,27 @@ extension LibreLoopSensorMonitor {
 final class BenchStayRunning: @unchecked Sendable {
     static let shared = BenchStayRunning()
     static let gap: TimeInterval = 8
-    /// BENCH CHECK 8: 15 readings.
+    /// BENCH CHECK 8: 15 readings. Off in the bench check 9 build.
     static let swapAfterPackets = 30
+    static let swapEnabled = false
+
+    /// BENCH CHECK 9 (sensor loan trial, not for a pull request): behind the clock, take one reading
+    /// every 5 minutes instead of one a minute. The watch's Bluetooth service counts each pushed
+    /// reading against a limit of about 200 per launch of the app; answers to reads are not counted.
+    /// So the reading's notifications stay off, and are switched on only when a reading is due and
+    /// off again as soon as one has arrived. The 8-s reads keep the app running in between, as before.
+    static let fiveMinute = true
+    static let takeEvery: TimeInterval = 300
+    /// How long after the sensor's minute turns a reading is asked for.
+    static let afterTick: TimeInterval = 15
+    private enum FivePhase { case starting, listening, closing, off }
+    private var fivePhase = FivePhase.listening
+    private var fiveNext: Date?
+    private var fiveListeningSince: Date?
+    private var fiveStartReadingAt: Date?
+    /// When the sensor's minute was last seen to turn (or, until that is seen, the first reading).
+    private var fiveAnchor: Date?
+    private var fiveTakes = 0
 
     private let lock = NSLock()
     private weak var monitor: LibreLoopSensorMonitor?
@@ -787,7 +826,11 @@ final class BenchStayRunning: @unchecked Sendable {
     }
 
     func adopt(_ monitor: LibreLoopSensorMonitor) {
-        lock.lock(); self.monitor = monitor; lock.unlock()
+        lock.lock()
+        self.monitor = monitor
+        // BENCH CHECK 9: a new link. Its sign-in sets every notification; wait for that to finish.
+        if on { fivePhase = .starting; fiveStartReadingAt = nil }
+        lock.unlock()
     }
 
     private func set(_ nowOn: Bool) {
@@ -801,9 +844,17 @@ final class BenchStayRunning: @unchecked Sendable {
         guard was != nowOn else { return }
         lock.lock()
         let monitorNow = monitor
-        if nowOn { readingPackets = 0; otherEvents = 0; onSince = Date() }
+        if nowOn {
+            readingPackets = 0; otherEvents = 0; onSince = Date()
+            fivePhase = .listening; fiveListeningSince = Date(); fiveNext = nil; fiveAnchor = nil; fiveTakes = 0
+            fiveStartReadingAt = nil
+        }
         lock.unlock()
-        Task { await monitorNow?.benchSetQuiet(nowOn) }
+        Task {
+            // BENCH CHECK 9: back in front, the reading every minute again.
+            if !nowOn && Self.fiveMinute { _ = await monitorNow?.benchGlucose(true) }
+            await monitorNow?.benchSetQuiet(nowOn)
+        }
         if nowOn {
             llog("[stay] on: a read every \(Int(Self.gap)) s")
             takeHoldIfNone(why: "switched on")
@@ -823,6 +874,93 @@ final class BenchStayRunning: @unchecked Sendable {
     func monitorReady(_ monitor: LibreLoopSensorMonitor) async {
         lock.lock(); let isOn = on; lock.unlock()
         if isOn { await monitor.benchSetQuiet(true) }
+        guard isOn, Self.fiveMinute else { return }
+        // BENCH CHECK 9: the sign-in is done. If it brought a reading, that is this link's first one.
+        lock.lock()
+        guard fivePhase == .starting else { lock.unlock(); return }
+        if let got = fiveStartReadingAt {
+            if fiveAnchor == nil { fiveAnchor = got }
+            fivePhase = .closing
+            fiveTakes += 1
+            let n = fiveTakes
+            lock.unlock()
+            llog("[five] reading \(n) came with the sign-in; switching the reading's notifications off")
+            closeTake(monitor: monitor)
+        } else {
+            fivePhase = .listening
+            fiveListeningSince = Date()
+            lock.unlock()
+            llog("[five] sign-in brought no reading; waiting for one")
+        }
+    }
+
+    /// BENCH CHECK 9: a complete reading has arrived.
+    func noteReading(lifeCount: UInt16, at: Date) {
+        guard Self.fiveMinute else { return }
+        lock.lock()
+        guard on else { lock.unlock(); return }
+        let monitorNow = monitor
+        switch fivePhase {
+        case .starting:
+            fiveStartReadingAt = at
+            lock.unlock()
+        case .listening:
+            if fiveAnchor == nil { fiveAnchor = at }
+            fivePhase = .closing
+            fiveTakes += 1
+            let n = fiveTakes
+            let waited = fiveListeningSince.map { at.timeIntervalSince($0) } ?? 0
+            lock.unlock()
+            llog(String(format: "[five] reading %d taken (lifeCount %d) %.1f s after listening began; switching the reading's notifications off", n, Int(lifeCount), waited))
+            closeTake(monitor: monitorNow)
+        case .closing, .off:
+            // A second reading before the notifications were off: the sensor's minute has just turned.
+            let meantOff = fivePhase == .off
+            fiveAnchor = at
+            fivePhase = .closing
+            lock.unlock()
+            llog("[five] a second reading arrived (lifeCount \(lifeCount)) " + (meantOff ? "with the notifications meant to be off" : "before the notifications were off") + "; the sensor's minute turns now, timing set from it")
+            closeTake(monitor: monitorNow)
+        }
+    }
+
+    private func closeTake(monitor: LibreLoopSensorMonitor?) {
+        Task { [weak self] in
+            guard let self, let monitor else { return }
+            let confirmed = await monitor.benchGlucose(false)
+            self.lock.lock()
+            guard self.on, self.fivePhase == .closing else { self.lock.unlock(); return }
+            let now = Date()
+            var next = (self.fiveAnchor ?? now).addingTimeInterval(Self.afterTick)
+            while next < now.addingTimeInterval(240) { next.addTimeInterval(Self.takeEvery) }
+            self.fivePhase = .off
+            self.fiveNext = next
+            self.lock.unlock()
+            llog(String(format: "[five] the reading's notifications are off%@; next reading due in %.0f s", confirmed ? "" : " (not confirmed)", next.timeIntervalSince(now)))
+        }
+    }
+
+    /// BENCH CHECK 9: called after each 8-s read. Switches the reading's notifications on when one is due.
+    private func fiveTick(_ monitor: LibreLoopSensorMonitor) async {
+        lock.lock()
+        let now = Date()
+        var due = false
+        var slow: TimeInterval?
+        if on, fivePhase == .off, let next = fiveNext, now >= next {
+            fivePhase = .listening
+            fiveListeningSince = now
+            due = true
+        } else if on, fivePhase == .listening, let since = fiveListeningSince, now.timeIntervalSince(since) > 90 {
+            slow = now.timeIntervalSince(since)
+            fiveListeningSince = now
+        }
+        lock.unlock()
+        if due {
+            llog("[five] a reading is due: switching the reading's notifications on")
+            _ = await monitor.benchGlucose(true)
+        } else if let slow {
+            llog(String(format: "[five] no reading %.0f s after listening began; still listening", slow))
+        }
     }
 
     func noteEvent(_ uuid: CBUUID) {
@@ -835,7 +973,7 @@ final class BenchStayRunning: @unchecked Sendable {
         lock.unlock()
         // BENCH CHECK 8: after 15 readings behind the clock (two packets each), swap the sensor's
         // Bluetooth manager once, to see whether the watch's background packet count starts again.
-        if isReading && n == Self.swapAfterPackets {
+        if Self.swapEnabled && isReading && n == Self.swapAfterPackets {
             llog("[swap] \(n) reading packets behind the clock: replacing the sensor's Bluetooth manager")
             LibreLoopCGMManager.benchSwapCentral()
         }
@@ -886,6 +1024,7 @@ final class BenchStayRunning: @unchecked Sendable {
                 try await monitor.benchRead()
                 llog(String(format: "[stay] read #%d answered in %.2f s", n, Date().timeIntervalSince(asked)))
                 takeHoldIfNone(why: "read #\(n) answered")
+                if Self.fiveMinute { await fiveTick(monitor) }   // BENCH CHECK 9
             } catch {
                 llog(String(format: "[stay] read #%d failed after %.2f s: %@", n, Date().timeIntervalSince(asked), String(describing: error)))
             }
