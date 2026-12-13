@@ -786,16 +786,16 @@ extension LibreLoopSensorMonitor {
 final class BenchStayRunning: @unchecked Sendable {
     static let shared = BenchStayRunning()
     static let gap: TimeInterval = 8
-    /// BENCH CHECK 8: 15 readings. Off in the bench check 9 build.
+    /// BENCH CHECK 8: 15 readings. One of the two checks per build: this one or check 9.
     static let swapAfterPackets = 30
-    static let swapEnabled = false
+    static let swapEnabled = true
 
     /// BENCH CHECK 9 (sensor loan trial, not for a pull request): behind the clock, take one reading
     /// every 5 minutes instead of one a minute. The watch's Bluetooth service counts each pushed
     /// reading against a limit of about 200 per launch of the app; answers to reads are not counted.
     /// So the reading's notifications stay off, and are switched on only when a reading is due and
     /// off again as soon as one has arrived. The 8-s reads keep the app running in between, as before.
-    static let fiveMinute = true
+    static let fiveMinute = false
     static let takeEvery: TimeInterval = 300
     /// How long after the sensor's minute turns a reading is asked for.
     static let afterTick: TimeInterval = 15
@@ -822,6 +822,12 @@ final class BenchStayRunning: @unchecked Sendable {
     private init() {
         NotificationCenter.default.addObserver(forName: Notification.Name("LibreLoopBenchStayRunning"), object: nil, queue: nil) { [weak self] note in
             self?.set((note.userInfo?["on"] as? Bool) ?? false)
+        }
+        // This object is made with the first sensor link. If the watch app switched on before that,
+        // the notification reached nobody (loan 231): take the switch's kept state.
+        if UserDefaults.standard.bool(forKey: "LibreLoopBenchStayRunningOn") {
+            llog("[stay] switched on before the first sensor link; taking it up now")
+            set(true)
         }
     }
 
