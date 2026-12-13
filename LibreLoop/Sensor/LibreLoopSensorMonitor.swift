@@ -788,7 +788,12 @@ final class BenchStayRunning: @unchecked Sendable {
     static let gap: TimeInterval = 8
     /// BENCH CHECK 8: the manager swap. With the reading every minute (check 9 off) it comes after 15
     /// readings; with the 5-minute reading (check 9 on) after the fourth one, once per launch.
-    static let swapAfterPackets = 16   // 8 readings, so a sysdiagnose 12 minutes later still holds the lines from before
+    /// 100 readings (two packets each): half of the watch's limit of about 200 counted packets per manager.
+    /// Counted across stints behind the clock, because the watch's own count does not restart when Loop
+    /// comes to the front; it restarts with a new manager (loan 233).
+    static let swapAfterPackets = 200
+    private var packetsSinceSwap = 0
+    private var swaps = 0
     static let swapAfterTakes = 4
     static let swapEnabled = true
     private var swapDone = false
@@ -983,14 +988,17 @@ final class BenchStayRunning: @unchecked Sendable {
         lock.lock()
         guard on else { lock.unlock(); return }
         let isReading = uuid == LibreSensorGATT.Char.glucoseData
-        if isReading { readingPackets += 1 } else { otherEvents += 1 }
+        if isReading { readingPackets += 1; packetsSinceSwap += 1 } else { otherEvents += 1 }
         let n = readingPackets, other = otherEvents, r = reads
+        let swapNow = Self.swapEnabled && !Self.fiveMinute && isReading && packetsSinceSwap >= Self.swapAfterPackets
+        if swapNow { packetsSinceSwap = 0; swaps += 1 }
+        let swapNumber = swaps
         let minutes = onSince.map { Date().timeIntervalSince($0) / 60 } ?? 0
         lock.unlock()
         // BENCH CHECK 8: after 15 readings behind the clock (two packets each), swap the sensor's
         // Bluetooth manager once, to see whether the watch's background packet count starts again.
-        if Self.swapEnabled && !Self.fiveMinute && isReading && n == Self.swapAfterPackets {
-            llog("[swap] \(n) reading packets behind the clock: replacing the sensor's Bluetooth manager")
+        if swapNow {
+            llog("[swap] \(Self.swapAfterPackets) reading packets behind the clock since the last manager was made: replacing the sensor's Bluetooth manager (swap \(swapNumber) of this launch)")
             LibreLoopCGMManager.benchSwapCentral()
         }
         if isReading && n % 20 == 0 {
