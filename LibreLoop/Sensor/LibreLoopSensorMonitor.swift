@@ -786,16 +786,19 @@ extension LibreLoopSensorMonitor {
 final class BenchStayRunning: @unchecked Sendable {
     static let shared = BenchStayRunning()
     static let gap: TimeInterval = 8
-    /// BENCH CHECK 8: 15 readings. One of the two checks per build: this one or check 9.
+    /// BENCH CHECK 8: the manager swap. With the reading every minute (check 9 off) it comes after 15
+    /// readings; with the 5-minute reading (check 9 on) after the fourth one, once per launch.
     static let swapAfterPackets = 30
+    static let swapAfterTakes = 4
     static let swapEnabled = true
+    private var swapDone = false
 
     /// BENCH CHECK 9 (sensor loan trial, not for a pull request): behind the clock, take one reading
     /// every 5 minutes instead of one a minute. The watch's Bluetooth service counts each pushed
     /// reading against a limit of about 200 per launch of the app; answers to reads are not counted.
     /// So the reading's notifications stay off, and are switched on only when a reading is due and
     /// off again as soon as one has arrived. The 8-s reads keep the app running in between, as before.
-    static let fiveMinute = false
+    static let fiveMinute = true
     static let takeEvery: TimeInterval = 300
     /// How long after the sensor's minute turns a reading is asked for.
     static let afterTick: TimeInterval = 15
@@ -941,8 +944,15 @@ final class BenchStayRunning: @unchecked Sendable {
             while next < now.addingTimeInterval(240) { next.addTimeInterval(Self.takeEvery) }
             self.fivePhase = .off
             self.fiveNext = next
+            let swapNow = Self.swapEnabled && !self.swapDone && self.fiveTakes >= Self.swapAfterTakes
+            if swapNow { self.swapDone = true }
+            let taken = self.fiveTakes
             self.lock.unlock()
             llog(String(format: "[five] the reading's notifications are off%@; next reading due in %.0f s", confirmed ? "" : " (not confirmed)", next.timeIntervalSince(now)))
+            if swapNow {
+                llog("[swap] \(taken) readings taken behind the clock: replacing the sensor's Bluetooth manager")
+                LibreLoopCGMManager.benchSwapCentral()
+            }
         }
     }
 
@@ -979,7 +989,7 @@ final class BenchStayRunning: @unchecked Sendable {
         lock.unlock()
         // BENCH CHECK 8: after 15 readings behind the clock (two packets each), swap the sensor's
         // Bluetooth manager once, to see whether the watch's background packet count starts again.
-        if Self.swapEnabled && isReading && n == Self.swapAfterPackets {
+        if Self.swapEnabled && !Self.fiveMinute && isReading && n == Self.swapAfterPackets {
             llog("[swap] \(n) reading packets behind the clock: replacing the sensor's Bluetooth manager")
             LibreLoopCGMManager.benchSwapCentral()
         }
