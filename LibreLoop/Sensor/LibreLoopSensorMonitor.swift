@@ -134,13 +134,14 @@ public final class LibreLoopSensorMonitor: @unchecked Sendable {
         }
     }
 
-    func benchSetQuiet(_ quiet: Bool) async {
+    func benchSetQuiet(_ quiet: Bool, keep: [CBUUID] = []) async {
         var failed: [String] = []
-        for uuid in Self.benchQuietable {
+        for uuid in Self.benchQuietable where !(quiet && keep.contains(uuid)) {
             do { try await session.setNotify(!quiet, for: uuid, timeout: 5) }
             catch { failed.append("\(uuid.uuidString.prefix(8)): \(error)") }
         }
-        llog("[stay] notifications other than the reading turned \(quiet ? "off" : "back on")" + (failed.isEmpty ? "" : "; failed: \(failed.joined(separator: ", "))"))
+        let kept = (quiet && !keep.isEmpty) ? " (left on: " + keep.map { String($0.uuidString.prefix(8)) }.joined(separator: ", ") + ")" : ""
+        llog("[stay] notifications other than the reading turned \(quiet ? "off" : "back on")" + kept + (failed.isEmpty ? "" : "; failed: \(failed.joined(separator: ", "))"))
     }
 
     public func setHandlers(onReading: @escaping ReadingHandler,
@@ -803,7 +804,37 @@ final class BenchStayRunning: @unchecked Sendable {
     /// reading against a limit of about 200 per launch of the app; answers to reads are not counted.
     /// So the reading's notifications stay off, and are switched on only when a reading is due and
     /// off again as soon as one has arrived. The 8-s reads keep the app running in between, as before.
-    static let fiveMinute = false   // off: the real sensor ends a link whose reading notifications are off (loan 232)
+    static let fiveMinute = true
+
+    /// BENCH CHECK 10 (sensor loan trial, not for a pull request): the real sensor ended every link about
+    /// 31 s after its connect when the reading's notifications were off and nothing else was on (loan 232).
+    /// Does it hold the link if something else stays on, or if the reading's notifications go off later?
+    /// The options are tried in order within one loan: when the sensor ends a link with the reading's
+    /// notifications off, the next link tries the next option. The last one is the reading every minute,
+    /// so the loan keeps looping whatever the answer.
+    private struct BenchOption {
+        let name: String
+        let keep: [CBUUID]
+        /// The reading's notifications stay on until this long after the link started.
+        let offAfterLinkStart: TimeInterval
+        let everyMinute: Bool
+    }
+    private static let options: [BenchOption] = [
+        BenchOption(name: "event log left on", keep: [LibreSensorGATT.Char.eventLog], offAfterLinkStart: 0, everyMinute: false),
+        BenchOption(name: "patch status left on", keep: [LibreSensorGATT.Char.patchStatus], offAfterLinkStart: 0, everyMinute: false),
+        BenchOption(name: "event log, patch status and factory data left on",
+                    keep: [LibreSensorGATT.Char.eventLog, LibreSensorGATT.Char.patchStatus, LibreSensorGATT.Char.factoryData],
+                    offAfterLinkStart: 0, everyMinute: false),
+        BenchOption(name: "nothing else left on, the reading's notifications kept on until 45 s into the link",
+                    keep: [], offAfterLinkStart: 45, everyMinute: false),
+        BenchOption(name: "the reading every minute (no option held)", keep: [], offAfterLinkStart: 0, everyMinute: true),
+    ]
+    private var optionIndex = 0
+    private var optionLosses = 0
+    private var optionHeldLogged = false
+    private var glucoseOffAt: Date?
+    private var linkStartedAt: Date?
+    private var swapInFlight = false
     static let takeEvery: TimeInterval = 300
     /// How long after the sensor's minute turns a reading is asked for.
     static let afterTick: TimeInterval = 15
@@ -844,6 +875,7 @@ final class BenchStayRunning: @unchecked Sendable {
         self.monitor = monitor
         // BENCH CHECK 9: a new link. Its sign-in sets every notification; wait for that to finish.
         if on { fivePhase = .starting; fiveStartReadingAt = nil }
+        linkStartedAt = Date(); glucoseOffAt = nil   // BENCH CHECK 10
         lock.unlock()
     }
 
@@ -863,11 +895,13 @@ final class BenchStayRunning: @unchecked Sendable {
             fivePhase = .listening; fiveListeningSince = Date(); fiveNext = nil; fiveAnchor = nil; fiveTakes = 0
             fiveStartReadingAt = nil
         }
+        glucoseOffAt = nil
+        let keep = Self.options[optionIndex].keep
         lock.unlock()
         Task {
             // BENCH CHECK 9: back in front, the reading every minute again.
             if !nowOn && Self.fiveMinute { _ = await monitorNow?.benchGlucose(true) }
-            await monitorNow?.benchSetQuiet(nowOn)
+            await monitorNow?.benchSetQuiet(nowOn, keep: keep)
         }
         if nowOn {
             llog("[stay] on: a read every \(Int(Self.gap)) s")
@@ -886,9 +920,12 @@ final class BenchStayRunning: @unchecked Sendable {
 
     /// A new link while switched on: quiet it as well.
     func monitorReady(_ monitor: LibreLoopSensorMonitor) async {
-        lock.lock(); let isOn = on; lock.unlock()
-        if isOn { await monitor.benchSetQuiet(true) }
+        lock.lock(); let isOn = on; let index = optionIndex; lock.unlock()
+        let option = Self.options[index]
+        if isOn { await monitor.benchSetQuiet(true, keep: option.keep) }
         guard isOn, Self.fiveMinute else { return }
+        llog("[ten] this link tries option \(index + 1) of \(Self.options.count): \(option.name)")
+        guard !option.everyMinute else { return }
         // BENCH CHECK 9: the sign-in is done. If it brought a reading, that is this link's first one.
         lock.lock()
         guard fivePhase == .starting else { lock.unlock(); return }
@@ -912,7 +949,7 @@ final class BenchStayRunning: @unchecked Sendable {
     func noteReading(lifeCount: UInt16, at: Date) {
         guard Self.fiveMinute else { return }
         lock.lock()
-        guard on else { lock.unlock(); return }
+        guard on, !Self.options[optionIndex].everyMinute else { lock.unlock(); return }
         let monitorNow = monitor
         switch fivePhase {
         case .starting:
@@ -941,16 +978,32 @@ final class BenchStayRunning: @unchecked Sendable {
     private func closeTake(monitor: LibreLoopSensorMonitor?) {
         Task { [weak self] in
             guard let self, let monitor else { return }
+            // BENCH CHECK 10: an option may keep the reading's notifications on for the link's first seconds.
+            self.lock.lock()
+            let option = Self.options[self.optionIndex]
+            let started = self.linkStartedAt
+            self.lock.unlock()
+            if let started, option.offAfterLinkStart > 0 {
+                let wait = option.offAfterLinkStart - Date().timeIntervalSince(started)
+                if wait > 0 {
+                    llog(String(format: "[ten] keeping the reading's notifications on %.0f s more", wait))
+                    try? await Task.sleep(nanoseconds: UInt64(wait * 1_000_000_000))
+                    self.lock.lock()
+                    let still = self.on && self.fivePhase == .closing && self.monitor === monitor
+                    self.lock.unlock()
+                    guard still else { return }
+                }
+            }
             let confirmed = await monitor.benchGlucose(false)
             self.lock.lock()
             guard self.on, self.fivePhase == .closing else { self.lock.unlock(); return }
             let now = Date()
+            if confirmed { self.glucoseOffAt = now }
             var next = (self.fiveAnchor ?? now).addingTimeInterval(Self.afterTick)
             while next < now.addingTimeInterval(240) { next.addTimeInterval(Self.takeEvery) }
             self.fivePhase = .off
             self.fiveNext = next
-            let swapNow = Self.swapEnabled && !self.swapDone && self.fiveTakes >= Self.swapAfterTakes
-            if swapNow { self.swapDone = true }
+            let swapNow = false   // the swap goes by counted reading packets (noteEvent), in every mode
             let taken = self.fiveTakes
             self.lock.unlock()
             llog(String(format: "[five] the reading's notifications are off%@; next reading due in %.0f s", confirmed ? "" : " (not confirmed)", next.timeIntervalSince(now)))
@@ -967,15 +1020,24 @@ final class BenchStayRunning: @unchecked Sendable {
         let now = Date()
         var due = false
         var slow: TimeInterval?
+        var held: (Int, String, TimeInterval)?
+        if on, !optionHeldLogged, let offAt = glucoseOffAt, now.timeIntervalSince(offAt) >= 120 {
+            optionHeldLogged = true
+            held = (optionIndex + 1, Self.options[optionIndex].name, now.timeIntervalSince(offAt))
+        }
         if on, fivePhase == .off, let next = fiveNext, now >= next {
             fivePhase = .listening
             fiveListeningSince = now
+            glucoseOffAt = nil
             due = true
         } else if on, fivePhase == .listening, let since = fiveListeningSince, now.timeIntervalSince(since) > 90 {
             slow = now.timeIntervalSince(since)
             fiveListeningSince = now
         }
         lock.unlock()
+        if let held {
+            llog(String(format: "[ten] option %d HELD (%@): the link is alive %.0f s after the reading's notifications went off", held.0, held.1, held.2))
+        }
         if due {
             llog("[five] a reading is due: switching the reading's notifications on")
             _ = await monitor.benchGlucose(true)
@@ -990,8 +1052,8 @@ final class BenchStayRunning: @unchecked Sendable {
         let isReading = uuid == LibreSensorGATT.Char.glucoseData
         if isReading { readingPackets += 1; packetsSinceSwap += 1 } else { otherEvents += 1 }
         let n = readingPackets, other = otherEvents, r = reads
-        let swapNow = Self.swapEnabled && !Self.fiveMinute && isReading && packetsSinceSwap >= Self.swapAfterPackets
-        if swapNow { packetsSinceSwap = 0; swaps += 1 }
+        let swapNow = Self.swapEnabled && isReading && packetsSinceSwap >= Self.swapAfterPackets
+        if swapNow { packetsSinceSwap = 0; swaps += 1; swapInFlight = true }
         let swapNumber = swaps
         let minutes = onSince.map { Date().timeIntervalSince($0) / 60 } ?? 0
         lock.unlock()
@@ -1011,7 +1073,30 @@ final class BenchStayRunning: @unchecked Sendable {
         guard on else { lock.unlock(); return }
         let n = readingPackets, other = otherEvents
         let minutes = onSince.map { Date().timeIntervalSince($0) / 60 } ?? 0
+        // BENCH CHECK 10: a link that ends with the reading's notifications off counts against the option.
+        var verdict: String?
+        let now = Date()
+        let wasSwap = swapInFlight
+        swapInFlight = false
+        if Self.fiveMinute, !wasSwap, let offAt = glucoseOffAt {
+            let sinceOff = now.timeIntervalSince(offAt)
+            let sinceStart = linkStartedAt.map { now.timeIntervalSince($0) } ?? -1
+            let index = optionIndex
+            optionLosses += 1
+            if sinceOff < 120 || optionLosses >= 2 {
+                optionIndex = min(index + 1, Self.options.count - 1)
+                optionLosses = 0
+                optionHeldLogged = false
+                verdict = String(format: "[ten] option %d FAILED (%@): the link ended %.1f s after the reading's notifications went off, %.1f s into the link; the next link tries option %d (%@)",
+                                 index + 1, Self.options[index].name, sinceOff, sinceStart, optionIndex + 1, Self.options[optionIndex].name)
+            } else {
+                verdict = String(format: "[ten] option %d (%@): the link ended %.0f s after the reading's notifications went off, having held; one more such loss moves to the next option",
+                                 index + 1, Self.options[index].name, sinceOff)
+            }
+        }
+        glucoseOffAt = nil
         lock.unlock()
+        if let verdict { llog(verdict) }
         let line = String(format: "sensor link lost after %d reading packets in %.0f min (%d other events)", n, minutes, other)
         llog("[stay] " + line)
         let content = UNMutableNotificationContent()
