@@ -252,6 +252,17 @@ extension LibreLoopCGMManager {
     func requestBackfillIfNeeded(currentLifeCount: UInt16) {
         guard !hasRequestedBackfillThisSession else { return }
         guard let monitor else { return }
+        #if os(watchOS)
+        // BENCH CHECK 11 (sensor loan trial): a new link is not a gap. With the link cycling every 2 minutes
+        // each sign-in asked again for readings Loop already had (about 10 pushed packets a link, loan 231).
+        // Ask only when the reading before this one is more than 6 minutes old, or there was none.
+        if backfillFailuresThisSession == 0, let last = state.latestReadingTimestamp,
+           Date().timeIntervalSince(last) < 6 * 60 {
+            hasRequestedBackfillThisSession = true
+            llog("backfill skipped: the reading before this one is \(Int(Date().timeIntervalSince(last))) s old, no gap to fill")
+            return
+        }
+        #endif
         hasRequestedBackfillThisSession = true
         let from = backfillStartLifeCount(currentLifeCount: currentLifeCount)
         // Clinical backfill is per-minute; covering a multi-hour disconnect at
@@ -928,6 +939,12 @@ extension LibreLoopCGMManager {
             llog("re-registered for connection events on peripheral \(id.uuidString)")
         }
         #endif
+        // BENCH CHECK 11 (sensor loan trial): the link is down anyway, so this is where the manager is
+        // swapped when the count of pushed packets says so. The new manager's power-on asks for the link.
+        if BenchStayRunning.shared.cycleSwapDueAtHangUp() {
+            Self.benchSwapCentral()
+            return
+        }
         scheduleReconnect()
     }
 
@@ -955,6 +972,11 @@ extension LibreLoopCGMManager {
         }
         guard state.blePIN != nil, state.sensorSerial != nil else {
             llog("reconnect: no saved state; not scheduling")
+            return
+        }
+        // BENCH CHECK 11: a manager swap is under way; its power-on calls this again.
+        guard !BenchStayRunning.shared.cycleSwapHoldsReconnect() else {
+            llog("reconnect: waiting for the new Bluetooth manager to power on")
             return
         }
         // (Re-)arm the CB connect intent first, before any debounce.

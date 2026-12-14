@@ -576,6 +576,7 @@ public final class LibreLoopCGMManager: CGMManager {
             // Mirrors G7's centralManagerDidUpdateState behavior: when
             // BT comes back on (airplane mode toggle, system reset
             // settled, etc.), kick a reconnect if we have saved state.
+            if s == .poweredOn { BenchStayRunning.shared.cycleSwapPoweredOn() }   // BENCH CHECK 11
             if s == .poweredOn, self.state.peripheralID != nil, self.monitor == nil {
                 self.scheduleReconnect()
             }

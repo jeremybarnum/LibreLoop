@@ -850,6 +850,19 @@ final class BenchStayRunning: @unchecked Sendable {
     private var fiveAnchor: Date?
     private var fiveTakes = 0
 
+    /// BENCH CHECK 11 (sensor loan trial, not for a pull request): no keep-running reads and no switching
+    /// of notifications. Behind the clock the app is suspended between the sensor's packets, the watch
+    /// retimes the link, the sensor ends it at its minute and the standing connect brings it back: a link
+    /// about every 2 minutes, a reading at each sign-in. Every packet pushed behind the clock is counted
+    /// here, as the watch counts it, and the manager is swapped at a hang-up, when the link is down
+    /// anyway, once the count passes the threshold. The first swap of a launch comes early so that one
+    /// sysdiagnose can hold the watch's count lines from both sides of it.
+    static let cycling = true
+    static let cycleFirstSwapAfter = 40
+    static let cycleSwapAfter = 100
+    private var linkPackets = 0
+    private var cycleSwapStartedAt: Date?
+
     private let lock = NSLock()
     private weak var monitor: LibreLoopSensorMonitor?
     private var on = false
@@ -879,6 +892,7 @@ final class BenchStayRunning: @unchecked Sendable {
         // BENCH CHECK 9: a new link. Its sign-in sets every notification; wait for that to finish.
         if on { fivePhase = .starting; fiveStartReadingAt = nil }
         linkStartedAt = Date(); glucoseOffAt = nil   // BENCH CHECK 10
+        linkPackets = 0   // BENCH CHECK 11
         lock.unlock()
     }
 
@@ -891,6 +905,15 @@ final class BenchStayRunning: @unchecked Sendable {
         if !nowOn { loop = nil; letGoOfHold = nil }
         lock.unlock()
         guard was != nowOn else { return }
+        if Self.cycling {
+            // BENCH CHECK 11: nothing is started and nothing is switched; only the counting goes on and off.
+            lock.lock()
+            if nowOn { readingPackets = 0; otherEvents = 0; onSince = Date() }
+            lock.unlock()
+            llog(nowOn ? "[cycle] on: behind the clock with no keep-running reads; the link is left to cycle"
+                       : "[cycle] off: in front")
+            return
+        }
         lock.lock()
         let monitorNow = monitor
         if nowOn {
@@ -923,6 +946,7 @@ final class BenchStayRunning: @unchecked Sendable {
 
     /// A new link while switched on: quiet it as well.
     func monitorReady(_ monitor: LibreLoopSensorMonitor) async {
+        guard !Self.cycling else { return }   // BENCH CHECK 11
         lock.lock(); let isOn = on; let index = optionIndex; lock.unlock()
         let option = Self.options[index]
         if isOn { await monitor.benchSetQuiet(true, keep: option.keep) }
@@ -950,7 +974,7 @@ final class BenchStayRunning: @unchecked Sendable {
 
     /// BENCH CHECK 9: a complete reading has arrived.
     func noteReading(lifeCount: UInt16, at: Date) {
-        guard Self.fiveMinute else { return }
+        guard Self.fiveMinute, !Self.cycling else { return }
         lock.lock()
         guard on, !Self.options[optionIndex].everyMinute else { lock.unlock(); return }
         let monitorNow = monitor
@@ -1052,6 +1076,13 @@ final class BenchStayRunning: @unchecked Sendable {
     func noteEvent(_ uuid: CBUUID) {
         lock.lock()
         guard on else { lock.unlock(); return }
+        if Self.cycling {
+            // BENCH CHECK 11: every pushed packet counts; the swap waits for the hang-up.
+            packetsSinceSwap += 1; linkPackets += 1
+            if uuid == LibreSensorGATT.Char.glucoseData { readingPackets += 1 } else { otherEvents += 1 }
+            lock.unlock()
+            return
+        }
         let isReading = uuid == LibreSensorGATT.Char.glucoseData
         if isReading { readingPackets += 1; packetsSinceSwap += 1 } else { otherEvents += 1 }
         let n = readingPackets, other = otherEvents, r = reads
@@ -1075,6 +1106,14 @@ final class BenchStayRunning: @unchecked Sendable {
     func linkEnded() {
         lock.lock()
         guard on else { lock.unlock(); return }
+        if Self.cycling {
+            // BENCH CHECK 11: a hang-up is the normal end of a link here; no notification for it.
+            let onLink = linkPackets, sinceSwap = packetsSinceSwap
+            let lasted = linkStartedAt.map { Date().timeIntervalSince($0) } ?? -1
+            lock.unlock()
+            llog(String(format: "[cycle] link ended %.0f s after its sign-in: %d packet(s) pushed on it behind the clock, %d since the last manager was made", lasted, onLink, sinceSwap))
+            return
+        }
         let n = readingPackets, other = otherEvents
         let minutes = onSince.map { Date().timeIntervalSince($0) / 60 } ?? 0
         // BENCH CHECK 10: a link that ends with the reading's notifications off counts against the option.
@@ -1111,6 +1150,44 @@ final class BenchStayRunning: @unchecked Sendable {
         UNUserNotificationCenter.current().add(request) { error in
             llog("[stay] link-lost notification " + (error.map { "failed: \($0)" } ?? "posted"))
         }
+    }
+
+    /// BENCH CHECK 11: asked when a link has ended, before the reconnect is asked for. True when the
+    /// manager is to be swapped now; the reconnect then waits for the new manager to power on.
+    func cycleSwapDueAtHangUp() -> Bool {
+        lock.lock()
+        guard Self.cycling, on else { lock.unlock(); return false }
+        let threshold = swaps == 0 ? Self.cycleFirstSwapAfter : Self.cycleSwapAfter
+        guard packetsSinceSwap >= threshold else { lock.unlock(); return false }
+        let counted = packetsSinceSwap
+        packetsSinceSwap = 0; swaps += 1; cycleSwapStartedAt = Date()
+        let n = swaps
+        lock.unlock()
+        let line = "\(counted) packets pushed behind the clock since the last manager was made: replacing the sensor's Bluetooth manager at this hang-up (swap \(n) of this launch)"
+        llog("[swap] " + line)
+        let content = UNMutableNotificationContent()
+        content.title = "Bench check 11: manager swapped"
+        content.body = "Take a watch sysdiagnose in about 10 minutes. Swap \(n) after \(counted) packets."
+        content.sound = .default
+        let request = UNNotificationRequest(identifier: "bench-check-11-swap", content: content, trigger: nil)
+        UNUserNotificationCenter.current().add(request) { error in
+            llog("[swap] notification " + (error.map { "failed: \($0)" } ?? "posted"))
+        }
+        return true
+    }
+
+    /// BENCH CHECK 11: true from a swap at a hang-up until its new manager has powered on (5 s at most).
+    func cycleSwapHoldsReconnect() -> Bool {
+        lock.lock(); defer { lock.unlock() }
+        guard let started = cycleSwapStartedAt else { return false }
+        if Date().timeIntervalSince(started) > 5 { cycleSwapStartedAt = nil; return false }
+        return true
+    }
+
+    /// BENCH CHECK 11: the new manager is powered on; the reconnect may go ahead.
+    func cycleSwapPoweredOn() {
+        lock.lock(); let was = cycleSwapStartedAt; cycleSwapStartedAt = nil; lock.unlock()
+        if let was { llog(String(format: "[swap] new manager powered on %.0f ms after the swap; asking for the link again", Date().timeIntervalSince(was) * 1000)) }
     }
 
     private func run() async {
