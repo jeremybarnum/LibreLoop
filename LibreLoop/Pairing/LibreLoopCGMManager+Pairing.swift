@@ -696,6 +696,7 @@ extension LibreLoopCGMManager {
         var stamped = state
         stamped.latestForwardedToLoopAt = sample.date
         setState(stamped)
+        BenchStayRunning.shared.cycleNoteForwarded(at: sample.date)   // BENCH CHECK 12
         recordForwardingOutcome(forLifeCount: sample.lifeCount, wasForwarded: true, skipReason: nil)
 
         cgmDelegate.notify { [weak self] delegate in

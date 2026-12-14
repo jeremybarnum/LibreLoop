@@ -863,6 +863,20 @@ final class BenchStayRunning: @unchecked Sendable {
     private var linkPackets = 0
     private var cycleSwapStartedAt: Date?
 
+    /// BENCH CHECK 12 (sensor loan trial, not for a pull request): readings reach Loop about every 5 minutes.
+    /// The cycling link brings a reading every 2–4 minutes, so the driver's 4.5-minute limit let through
+    /// one every 5 to 6¼ minutes (loan 239). At a sign-in from `cycleHoldFrom` after the last reading
+    /// for Loop, the link is held with the 8-s reads (the sensor then sends a reading every minute) until
+    /// the next reading reaches Loop; then the reads stop and the link is left to cycle again. Nothing
+    /// switches notifications off, so the sensor's 30-second check is never met with the reading off.
+    static let cycleHold = true
+    static let cycleHoldFrom: TimeInterval = 150
+    /// A hold longer than this is given up (by the next read after it): something other than the
+    /// driver's limit is keeping readings from Loop.
+    static let cycleHoldMax: TimeInterval = 210
+    private var lastForwardedAt: Date?
+    private var cycleHoldingSince: Date?
+
     private let lock = NSLock()
     private weak var monitor: LibreLoopSensorMonitor?
     private var on = false
@@ -909,9 +923,12 @@ final class BenchStayRunning: @unchecked Sendable {
             // BENCH CHECK 11: nothing is started and nothing is switched; only the counting goes on and off.
             lock.lock()
             if nowOn { readingPackets = 0; otherEvents = 0; onSince = Date() }
+            let wasHolding = cycleHoldingSince != nil
+            cycleHoldingSince = nil
             lock.unlock()
+            if !nowOn { oldLoop?.cancel(); letGo?() }   // BENCH CHECK 12: in front, no hold is needed
             llog(nowOn ? "[cycle] on: behind the clock with no keep-running reads; the link is left to cycle"
-                       : "[cycle] off: in front")
+                       : "[cycle] off: in front" + (wasHolding ? "; the hold for the next reading ends" : ""))
             return
         }
         lock.lock()
@@ -946,7 +963,7 @@ final class BenchStayRunning: @unchecked Sendable {
 
     /// A new link while switched on: quiet it as well.
     func monitorReady(_ monitor: LibreLoopSensorMonitor) async {
-        guard !Self.cycling else { return }   // BENCH CHECK 11
+        guard !Self.cycling else { cycleSignInDone(); return }   // BENCH CHECK 11, 12
         lock.lock(); let isOn = on; let index = optionIndex; lock.unlock()
         let option = Self.options[index]
         if isOn { await monitor.benchSetQuiet(true, keep: option.keep) }
@@ -1110,8 +1127,12 @@ final class BenchStayRunning: @unchecked Sendable {
             // BENCH CHECK 11: a hang-up is the normal end of a link here; no notification for it.
             let onLink = linkPackets, sinceSwap = packetsSinceSwap
             let lasted = linkStartedAt.map { Date().timeIntervalSince($0) } ?? -1
+            let heldSince = cycleHoldingSince
             lock.unlock()
             llog(String(format: "[cycle] link ended %.0f s after its sign-in: %d packet(s) pushed on it behind the clock, %d since the last manager was made", lasted, onLink, sinceSwap))
+            if let heldSince {
+                cycleStopHold(String(format: "the link ended %.0f s into the hold, before the next reading for Loop", Date().timeIntervalSince(heldSince)))
+            }
             return
         }
         let n = readingPackets, other = otherEvents
@@ -1176,6 +1197,71 @@ final class BenchStayRunning: @unchecked Sendable {
         return true
     }
 
+    /// BENCH CHECK 12: a link's sign-in is done (its reading, if any, has already been passed on or held
+    /// back by the driver). Hold the link if the last reading for Loop is `cycleHoldFrom` old or more.
+    private func cycleSignInDone() {
+        guard Self.cycleHold else { return }
+        lock.lock()
+        guard on, cycleHoldingSince == nil else { lock.unlock(); return }
+        guard let last = lastForwardedAt else {
+            lock.unlock()
+            llog("[hold] sign-in with no reading for Loop seen yet this launch: not holding")
+            return
+        }
+        let since = Date().timeIntervalSince(last)
+        guard since >= Self.cycleHoldFrom else {
+            lock.unlock()
+            llog(String(format: "[hold] sign-in %.0f s after the last reading for Loop: not holding (from %.0f s)", since, Self.cycleHoldFrom))
+            return
+        }
+        cycleHoldingSince = Date()
+        lock.unlock()
+        llog(String(format: "[hold] sign-in %.0f s after the last reading for Loop: holding the link with a read every %.0f s until the next one", since, Self.gap))
+        takeHoldIfNone(why: "holding for the next reading")
+        let task = Task<Void, Never> { [weak self] in
+            guard let self else { return }
+            await self.run()
+        }
+        lock.lock()
+        if cycleHoldingSince != nil { loop = task } else { task.cancel() }
+        lock.unlock()
+    }
+
+    /// BENCH CHECK 12: a reading has been passed to Loop. Called by the driver whether or not this is on.
+    func cycleNoteForwarded(at date: Date) {
+        lock.lock()
+        lastForwardedAt = date
+        let heldSince = cycleHoldingSince
+        lock.unlock()
+        if let heldSince {
+            cycleStopHold(String(format: "the reading for Loop came %.0f s into the hold", date.timeIntervalSince(heldSince)))
+        }
+    }
+
+    /// BENCH CHECK 12: stop the reads and let go of the process hold; the link is left to cycle.
+    private func cycleStopHold(_ why: String) {
+        lock.lock()
+        guard cycleHoldingSince != nil else { lock.unlock(); return }
+        cycleHoldingSince = nil
+        let task = loop, letGo = letGoOfHold
+        loop = nil; letGoOfHold = nil
+        let r = reads
+        lock.unlock()
+        task?.cancel()
+        letGo?()
+        llog("[hold] ended: \(why); reads stopped (\(r) this launch), the link is left to cycle")
+    }
+
+    /// BENCH CHECK 12: after each read while holding: give up a hold that has gone on too long.
+    private func cycleHoldCheck() {
+        lock.lock()
+        let heldSince = cycleHoldingSince
+        lock.unlock()
+        if let heldSince, Date().timeIntervalSince(heldSince) > Self.cycleHoldMax {
+            cycleStopHold(String(format: "no reading for Loop %.0f s into the hold, given up", Date().timeIntervalSince(heldSince)))
+        }
+    }
+
     /// BENCH CHECK 11: true from a swap at a hang-up until its new manager has powered on (5 s at most).
     func cycleSwapHoldsReconnect() -> Bool {
         lock.lock(); defer { lock.unlock() }
@@ -1214,7 +1300,8 @@ final class BenchStayRunning: @unchecked Sendable {
                 try await monitor.benchRead()
                 llog(String(format: "[stay] read #%d answered in %.2f s", n, Date().timeIntervalSince(asked)))
                 takeHoldIfNone(why: "read #\(n) answered")
-                if Self.fiveMinute { await fiveTick(monitor) }   // BENCH CHECK 9
+                if Self.cycling { cycleHoldCheck() }   // BENCH CHECK 12
+                else if Self.fiveMinute { await fiveTick(monitor) }   // BENCH CHECK 9
             } catch {
                 llog(String(format: "[stay] read #%d failed after %.2f s: %@", n, Date().timeIntervalSince(asked), String(describing: error)))
             }
