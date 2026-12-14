@@ -95,7 +95,7 @@ final class WatchLinkKeeper: @unchecked Sendable {
     }
 
     /// The sensor pushed a packet (a notification). Answers to the app's own reads are not packets in
-    /// this sense, and the watch does not count them.
+    /// this sense: the watch does not count them, and the monitor does not report them here.
     func packetPushed() {
         lock.lock()
         if behindClock {

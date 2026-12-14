@@ -173,8 +173,9 @@ public final class LibreLoopSensorMonitor: @unchecked Sendable {
                 for await event in stream {
                     guard let self else { break }
                     eventCount += 1
-                    llog("notify #\(eventCount) char=\(event.characteristic.uuidString) len=\(event.fragment.count)")
-                    WatchLinkKeeper.shared.packetPushed()
+                    llog("notify #\(eventCount) char=\(event.characteristic.uuidString) len=\(event.fragment.count)" + (event.answersRead ? " (read answer)" : ""))
+                    // The watch counts what the sensor pushes, not the answers to the app's own reads.
+                    if !event.answersRead { WatchLinkKeeper.shared.packetPushed() }
                     self.handle(event)
                     if Task.isCancelled { break }
                 }
