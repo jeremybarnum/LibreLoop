@@ -139,7 +139,7 @@ public final class LibreLoopPairingService {
         scanTimeout: TimeInterval = 120,
         onStage: @Sendable @escaping (Stage) -> Void = { _ in }
     ) async throws -> ReconnectOutcome {
-        if phase5RawKey == nil { try await Self.ensureAppIdentities() }   // SENSORLOAN (prototype): the cached path needs none
+        if phase5RawKey == nil { try await Self.ensureAppIdentities() }   // SENSORLOAN: the cached path needs none
         onStage(.bleSearching)
         try await Self.awaitReady(scanner: scanner)
 
@@ -332,12 +332,12 @@ public final class LibreLoopPairingService {
         // matches what the sensor remembers; pass-through here, the sensor
         // validates server-side.
         onStage(.nfcScanning)
-        #if targetEnvironment(simulator) || LIBRE3SIM_DEVICE   // SENSORLOAN (trial): the Pi emulator from a real phone
+        #if targetEnvironment(simulator) || LIBRE3SIM_DEVICE   // LIBRE3SIM_DEVICE: the Pi emulator from a real phone
         let nfcReader = LibreLoopSimulatedNFCReader()
         #elseif os(iOS)
         let nfcReader = Libre3NFCActivationReader()
         #else
-        // SENSORLOAN (prototype): the watch never pairs; a reader that refuses keeps the rest compiling.
+        // SENSORLOAN: the watch never pairs; a reader that refuses keeps the rest compiling.
         struct NoNFCReader {
             func scan(mode: Libre3NFCScanMode) async throws -> Libre3NFCScanResult {
                 throw Failure.underlying("No NFC on this device")
@@ -566,10 +566,10 @@ public final class LibreLoopPairingService {
             return session
         }
         #if os(watchOS)
-        // BENCH CHECK 12: the reconnect has usually asked for this link already (its standing request).
-        // A second request for the same link reaches the watch's Bluetooth as a second connection and
-        // was refused at times ("maximum number of connections"), costing a 5-s back-off. Read on the
-        // manager's queue, so a request still queued there has been made before the state is read.
+        // The reconnect has usually asked for this link already (its standing request). On the watch a
+        // second request for the same link reaches the Bluetooth service as a second connection and is
+        // refused at times ("maximum number of connections"), which costs a 5-second back-off. The state
+        // is read on the manager's queue, so a request still queued there has been made before it is read.
         let alreadyAsked = scanner.centralQueue.sync { peripheral.state == .connecting }
         if alreadyAsked {
             llog("ble: connect already requested for \(peripheral.identifier.uuidString); the sign-in waits on it")
@@ -764,7 +764,7 @@ public final class LibreLoopPairingService {
         blePIN: Data
     ) async throws -> (FirstPairHandshakeResult, authKey: Data) {
         let phoneEph = EphemeralKeyPair()
-        #if targetEnvironment(simulator) || LIBRE3SIM_DEVICE   // SENSORLOAN (trial): the Pi emulator from a real phone
+        #if targetEnvironment(simulator) || LIBRE3SIM_DEVICE   // LIBRE3SIM_DEVICE: the Pi emulator from a real phone
         let signingKeys = try await LibreLoopSimulator.patchSigningKeys()
         #else
         let signingKeys = Libre3PatchSigningKey.known

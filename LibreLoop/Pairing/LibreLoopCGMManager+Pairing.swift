@@ -168,7 +168,7 @@ extension LibreLoopCGMManager {
             llog("adopt: manager deleted; discarding monitor")
             return
         }
-        // SENSORLOAN (prototype): released while the connection was being made.
+        // SENSORLOAN: released while the connection was being made.
         guard !state.controlReleased else {
             llog("adopt: control released while connecting; dropping the link")
             monitor.stop()
@@ -253,13 +253,13 @@ extension LibreLoopCGMManager {
         guard !hasRequestedBackfillThisSession else { return }
         guard let monitor else { return }
         #if os(watchOS)
-        // BENCH CHECK 11 (sensor loan trial): a new link is not a gap. With the link cycling every 2 minutes
-        // each sign-in asked again for readings Loop already had (about 10 pushed packets a link, loan 231).
-        // Ask only when the reading before this one is more than 6 minutes old, or there was none.
-        if backfillFailuresThisSession == 0, let last = state.latestReadingTimestamp,
-           Date().timeIntervalSince(last) < 6 * 60 {
+        // On the watch a new link is not a gap: the link cycles every few minutes, and each sign-in
+        // would ask again for readings Loop already has (`WatchLinkPolicy`).
+        let sincePrevious = state.latestReadingTimestamp.map { Date().timeIntervalSince($0) }
+        guard WatchLinkPolicy.standard.asksForBackfill(sincePreviousReading: sincePrevious,
+                                                       requestFailedOnThisLink: backfillFailuresThisSession > 0) else {
             hasRequestedBackfillThisSession = true
-            llog("backfill skipped: the reading before this one is \(Int(Date().timeIntervalSince(last))) s old, no gap to fill")
+            llog("backfill skipped: the reading before this one is \(Int(sincePrevious ?? 0)) s old, no gap to fill")
             return
         }
         #endif
@@ -696,7 +696,7 @@ extension LibreLoopCGMManager {
         var stamped = state
         stamped.latestForwardedToLoopAt = sample.date
         setState(stamped)
-        BenchStayRunning.shared.cycleNoteForwarded(at: sample.date)   // BENCH CHECK 12
+        WatchLinkKeeper.shared.readingReachedLoop(at: sample.date)
         recordForwardingOutcome(forLifeCount: sample.lifeCount, wasForwarded: true, skipReason: nil)
 
         cgmDelegate.notify { [weak self] delegate in
@@ -934,16 +934,16 @@ extension LibreLoopCGMManager {
         // G7's scanForPeripheral() pattern. The registration persists through
         // app suspension; re-issuing it ensures iOS has a fresh subscription
         // even if the prior one was cleared by a state-restoration cycle.
-        #if os(iOS)   // SENSORLOAN (prototype): not on watchOS
+        #if os(iOS)   // SENSORLOAN: not on watchOS
         if let id = state.peripheralID {
             scanner.registerForConnectionEvents(peripheralIDs: [id])
             llog("re-registered for connection events on peripheral \(id.uuidString)")
         }
         #endif
-        // BENCH CHECK 11 (sensor loan trial): the link is down anyway, so this is where the manager is
-        // swapped when the count of pushed packets says so. The new manager's power-on asks for the link.
-        if BenchStayRunning.shared.cycleSwapDueAtHangUp() {
-            Self.benchSwapCentral()
+        // The link is down anyway, so this is where the Bluetooth manager is replaced when the watch's
+        // count of pushed packets calls for it. The new manager's power-on asks for the link.
+        if WatchLinkKeeper.shared.replacesManagerAtHangUp() {
+            Self.replaceBluetoothManager()
             return
         }
         scheduleReconnect()
@@ -966,7 +966,7 @@ extension LibreLoopCGMManager {
             return
         }
         guard monitor == nil else { return }
-        // SENSORLOAN (prototype): another controller holds the sensor.
+        // SENSORLOAN: another controller holds the sensor.
         guard !state.controlReleased else {
             llog("reconnect: control released; not connecting")
             return
@@ -975,8 +975,8 @@ extension LibreLoopCGMManager {
             llog("reconnect: no saved state; not scheduling")
             return
         }
-        // BENCH CHECK 11: a manager swap is under way; its power-on calls this again.
-        guard !BenchStayRunning.shared.cycleSwapHoldsReconnect() else {
+        // The Bluetooth manager is being replaced; its power-on calls this again.
+        guard !WatchLinkKeeper.shared.reconnectWaitsForNewManager() else {
             llog("reconnect: waiting for the new Bluetooth manager to power on")
             return
         }
@@ -1122,7 +1122,7 @@ extension LibreLoopCGMManager {
         guard let blePIN = state.blePIN, let serial = state.sensorSerial else {
             return
         }
-        // SENSORLOAN (prototype): a manager built from an export finds its sensor by name once.
+        // SENSORLOAN: a manager built from an export finds its sensor by name once.
         let expectedPeripheral: UUID?
         do {
             expectedPeripheral = try await peripheralIDForReconnect()

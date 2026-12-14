@@ -1,0 +1,76 @@
+import XCTest
+@testable import LibreLoop
+
+/// One test per decision the watch makes about its sensor link behind the clock. To change one of
+/// them, change its value or function in `WatchLinkPolicy` and the matching test here.
+final class WatchLinkPolicyTests: XCTestCase {
+    private let policy = WatchLinkPolicy.standard
+
+    // MARK: Hold this link, or let it cycle?
+
+    func testALinkSoonAfterAReadingForLoopIsLeftToCycle() {
+        XCTAssertFalse(policy.holdsLink(sinceLastReadingForLoop: 0))
+        XCTAssertFalse(policy.holdsLink(sinceLastReadingForLoop: 149))
+    }
+
+    func testALinkFromTwoAndAHalfMinutesAfterAReadingForLoopIsHeld() {
+        XCTAssertTrue(policy.holdsLink(sinceLastReadingForLoop: 150))
+        XCTAssertTrue(policy.holdsLink(sinceLastReadingForLoop: 600))
+    }
+
+    func testALinkBeforeAnyReadingForLoopIsLeftToCycle() {
+        // The sign-in's own reading goes to Loop; there is nothing to wait for yet.
+        XCTAssertFalse(policy.holdsLink(sinceLastReadingForLoop: nil))
+    }
+
+    /// The hold exists so that readings reach Loop about five minutes apart. Sign-ins come two to four
+    /// minutes apart; a link let go at `holdFrom` could be followed by one four minutes later.
+    func testAHeldLinkCoversTheWaitForTheNextReading() {
+        let longestGapBetweenSignIns: TimeInterval = 4 * 60 + 4   // seen on a real sensor, loan 239
+        let driverPassesAReadingAfter: TimeInterval = 270
+        // Without a hold from `holdFrom`, the next reading could come this late:
+        XCTAssertGreaterThan(policy.holdFrom + longestGapBetweenSignIns, 5 * 60)
+        // With it, the sensor pushes a reading a minute, so one arrives within a minute of the limit.
+        XCTAssertLessThanOrEqual(driverPassesAReadingAfter + 60, policy.holdFrom + policy.holdGivenUpAfter)
+    }
+
+    // MARK: Give up a hold?
+
+    func testAHoldIsGivenUpOnlyAfterItsLimit() {
+        XCTAssertFalse(policy.givesUpHold(heldFor: 210))
+        XCTAssertTrue(policy.givesUpHold(heldFor: 211))
+    }
+
+    func testReadsComeOftenEnoughToKeepTheAppRunning() {
+        // The watch keeps an app running about ten seconds after a Bluetooth event.
+        XCTAssertLessThan(policy.readInterval, 10)
+    }
+
+    // MARK: Replace the Bluetooth manager at this hang-up?
+
+    func testTheManagerIsReplacedAtHalfTheWatchsLimit() {
+        XCTAssertFalse(policy.replacesManager(packetsPushedBehindClock: 99))
+        XCTAssertTrue(policy.replacesManager(packetsPushedBehindClock: 100))
+        XCTAssertLessThanOrEqual(policy.packetsPerManager, 200 / 2)
+    }
+
+    // MARK: Ask for stored readings on a new link?
+
+    func testANewLinkSoonAfterAReadingAsksForNoBackfill() {
+        XCTAssertFalse(policy.asksForBackfill(sincePreviousReading: 120, requestFailedOnThisLink: false))
+        XCTAssertFalse(policy.asksForBackfill(sincePreviousReading: 359, requestFailedOnThisLink: false))
+    }
+
+    func testANewLinkAfterAGapAsksForBackfill() {
+        XCTAssertTrue(policy.asksForBackfill(sincePreviousReading: 360, requestFailedOnThisLink: false))
+        XCTAssertTrue(policy.asksForBackfill(sincePreviousReading: 3600, requestFailedOnThisLink: false))
+    }
+
+    func testAFirstLinkAsksForBackfill() {
+        XCTAssertTrue(policy.asksForBackfill(sincePreviousReading: nil, requestFailedOnThisLink: false))
+    }
+
+    func testAFailedRequestIsAskedAgainWhateverTheGap() {
+        XCTAssertTrue(policy.asksForBackfill(sincePreviousReading: 10, requestFailedOnThisLink: true))
+    }
+}

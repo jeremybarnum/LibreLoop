@@ -30,7 +30,7 @@ public enum LibreLoopAppIdentities {
     }
 
     private static func install() async throws {
-        #if targetEnvironment(simulator) || LIBRE3SIM_DEVICE   // SENSORLOAN (trial): the Pi emulator from a real phone
+        #if targetEnvironment(simulator) || LIBRE3SIM_DEVICE   // LIBRE3SIM_DEVICE: the Pi emulator from a real phone
         try AppIdentities.install(json: await LibreLoopSimulator.appCredentials())
         llog("app credentials: installed libre3sim's")
         #else
