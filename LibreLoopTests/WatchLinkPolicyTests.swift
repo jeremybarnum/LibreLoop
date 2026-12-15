@@ -74,3 +74,37 @@ final class WatchLinkPolicyTests: XCTestCase {
         XCTAssertTrue(policy.asksForBackfill(sincePreviousReading: 10, requestFailedOnThisLink: true))
     }
 }
+
+/// A manager built from another controller's export reaches its sensor only by a scan until it has a
+/// Bluetooth handle; a watch delivers scan results only while the app is on screen, so it says so.
+final class SensorSearchReportTests: XCTestCase {
+    private func manager(adopted: Bool, released: Bool, handle: UUID?) -> LibreLoopCGMManager {
+        let manager = LibreLoopCGMManager()
+        var state = manager.state
+        state.adoptedFromAnotherController = adopted
+        state.controlReleased = released
+        state.peripheralID = handle
+        manager.state = state
+        return manager
+    }
+
+    func testAnAdoptedManagerHoldingTheSensorWithNoHandleIsSearching() {
+        let m = manager(adopted: true, released: false, handle: nil)
+        XCTAssertTrue(m.isSearchingForSensor)
+        XCTAssertNotNil(m.shortStatusNote)
+    }
+
+    func testAnAdoptedManagerWithAHandleIsNotSearching() {
+        let m = manager(adopted: true, released: false, handle: UUID())
+        XCTAssertFalse(m.isSearchingForSensor)
+        XCTAssertNil(m.shortStatusNote)
+    }
+
+    func testAReleasedManagerIsNotSearching() {
+        XCTAssertFalse(manager(adopted: true, released: true, handle: nil).isSearchingForSensor)
+    }
+
+    func testThePhonesOwnManagerNeverSearches() {
+        XCTAssertFalse(manager(adopted: false, released: false, handle: nil).isSearchingForSensor)
+    }
+}

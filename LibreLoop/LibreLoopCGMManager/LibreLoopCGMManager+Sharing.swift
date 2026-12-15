@@ -164,6 +164,20 @@ extension LibreLoopCGMManager: ExclusiveDeviceControl {
         return found.id
     }
 
+    /// A manager built from an export, holding the sensor, with no Bluetooth handle yet: it can reach
+    /// the sensor only by a scan, which a watch delivers to an app only while it is on screen. The
+    /// host tells the person to keep the app open (LoopKit's `isSearchingForSensor`).
+    public var isSearchingForSensor: Bool {
+        state.adoptedFromAnotherController && !state.controlReleased && state.peripheralID == nil
+    }
+
+    public var shortStatusNote: String? {
+        isSearchingForSensor
+            ? LocalizedString("Looking for your sensor. Keep the app open until it connects.",
+                              comment: "Watch note while it searches for a Libre 3 sensor it has not connected to")
+            : nil
+    }
+
     // MARK: State report
 
     public func exportStateReport() -> DeviceStateReport {
