@@ -2,7 +2,7 @@
 //  LibreLoopCGMManager+Sharing.swift
 //  LibreLoop
 //
-//  PROTOTYPE: another controller (a watch) reading the sensor in this one's place.
+//  Another controller (a watch) reading the sensor in this one's place.
 //
 //  A Libre 3 serves one controller at a time, so this is LoopKit's exclusive hand-over, not the
 //  side-by-side sharing a Dexcom G7 allows. The controller that paired the sensor (NFC, full
@@ -11,8 +11,8 @@
 //  with the saved key; it never pairs, so it needs no NFC and no app credential. Each controller
 //  gets its own session keys from the sensor at every connection.
 //
-//  Everything the hand-over adds is in this file, except the places marked "// SENSORLOAN" in the
-//  reconnect code, which ask it whether to run.
+//  Everything the hand-over adds is in this file, except the checks of `controlReleased` in the
+//  reconnect code.
 //
 
 import Foundation

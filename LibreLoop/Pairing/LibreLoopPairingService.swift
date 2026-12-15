@@ -139,7 +139,7 @@ public final class LibreLoopPairingService {
         scanTimeout: TimeInterval = 120,
         onStage: @Sendable @escaping (Stage) -> Void = { _ in }
     ) async throws -> ReconnectOutcome {
-        if phase5RawKey == nil { try await Self.ensureAppIdentities() }   // SENSORLOAN: the cached path needs none
+        if phase5RawKey == nil { try await Self.ensureAppIdentities() }   // the cached path needs none
         onStage(.bleSearching)
         try await Self.awaitReady(scanner: scanner)
 
@@ -336,7 +336,7 @@ public final class LibreLoopPairingService {
         #elseif os(iOS)
         let nfcReader = Libre3NFCActivationReader()
         #else
-        // SENSORLOAN: the watch never pairs; a reader that refuses keeps the rest compiling.
+        // The watch never pairs; a reader that refuses keeps the rest compiling.
         struct NoNFCReader {
             func scan(mode: Libre3NFCScanMode) async throws -> Libre3NFCScanResult {
                 throw Failure.underlying("No NFC on this device")

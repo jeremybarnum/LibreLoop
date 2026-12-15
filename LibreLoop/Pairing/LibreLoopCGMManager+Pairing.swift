@@ -168,7 +168,7 @@ extension LibreLoopCGMManager {
             llog("adopt: manager deleted; discarding monitor")
             return
         }
-        // SENSORLOAN: released while the connection was being made.
+        // Released while the connection was being made.
         guard !state.controlReleased else {
             llog("adopt: control released while connecting; dropping the link")
             monitor.stop()
@@ -934,7 +934,7 @@ extension LibreLoopCGMManager {
         // G7's scanForPeripheral() pattern. The registration persists through
         // app suspension; re-issuing it ensures iOS has a fresh subscription
         // even if the prior one was cleared by a state-restoration cycle.
-        #if os(iOS)   // SENSORLOAN: not on watchOS
+        #if os(iOS)   // not available on watchOS
         if let id = state.peripheralID {
             scanner.registerForConnectionEvents(peripheralIDs: [id])
             llog("re-registered for connection events on peripheral \(id.uuidString)")
@@ -966,7 +966,7 @@ extension LibreLoopCGMManager {
             return
         }
         guard monitor == nil else { return }
-        // SENSORLOAN: another controller holds the sensor.
+        // Another controller holds the sensor.
         guard !state.controlReleased else {
             llog("reconnect: control released; not connecting")
             return
@@ -1122,7 +1122,7 @@ extension LibreLoopCGMManager {
         guard let blePIN = state.blePIN, let serial = state.sensorSerial else {
             return
         }
-        // SENSORLOAN: a manager built from an export finds its sensor by name once.
+        // A manager built from an export finds its sensor by name once.
         let expectedPeripheral: UUID?
         do {
             expectedPeripheral = try await peripheralIDForReconnect()
