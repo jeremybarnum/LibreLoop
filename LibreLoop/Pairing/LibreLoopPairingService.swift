@@ -566,22 +566,15 @@ public final class LibreLoopPairingService {
             try await session.discoverAndSubscribe()
             return session
         }
-        #if os(watchOS)
-        // The reconnect has usually asked for this link already (its standing request). On the watch a
-        // second request for the same link reaches the Bluetooth service as a second connection and is
-        // refused at times ("maximum number of connections"), which costs a 5-second back-off. The state
-        // is read on the manager's queue, so a request still queued there has been made before it is read.
-        let alreadyAsked = scanner.centralQueue.sync { peripheral.state == .connecting }
-        if alreadyAsked {
+        // The reconnect has usually asked for this link already (its standing request). The state is read
+        // on the manager's queue, so a request still queued there has been made before it is read.
+        if WatchLinkKeeper.shared.reusesPendingConnect,
+           scanner.centralQueue.sync(execute: { peripheral.state == .connecting }) {
             llog("ble: connect already requested for \(peripheral.identifier.uuidString); the sign-in waits on it")
         } else {
             llog("ble: requesting connect \(peripheral.identifier.uuidString) (handshake)")
             scanner.requestConnect(peripheral)
         }
-        #else
-        llog("ble: requesting connect \(peripheral.identifier.uuidString) (handshake)")
-        scanner.requestConnect(peripheral)
-        #endif
         let connectedPeripheral: CBPeripheral = try await withEventStream(
             scanner: scanner,
             timeout: timeout,

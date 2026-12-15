@@ -82,6 +82,9 @@ public final class LibreLoopCGMManager: CGMManager {
     var lastReconnectAttemptStartedAt: Date?
     /// One re-arm after a failed connect is already waiting.
     var failedConnectRearmPending = false
+    /// Taken, and not yet signed in to the sensor since: `isControlReady` is false. In memory: a relaunch
+    /// reconnects as before.
+    var awaitingSignInSinceTake = false
     /// Minimum wall-clock interval between consecutive reconnect
     /// attempts. CB's central.connect is idempotent on its own side, so
     /// our rapid re-calls weren't helping iOS reconnect any faster -- they
@@ -534,7 +537,7 @@ public final class LibreLoopCGMManager: CGMManager {
     /// Replaces the Bluetooth manager under the shared scanner (`WatchLinkPolicy`: the watch's count
     /// of packets pushed behind the clock starts again with a new one).
     static func replaceBluetoothManager() {
-        sharedScanner.replaceCentralManager { llog($0) }
+        sharedScanner.replaceCentralManager()
     }
 
     public lazy var scanner: SensorScannerNG = {
@@ -611,7 +614,8 @@ public final class LibreLoopCGMManager: CGMManager {
             // the Bluetooth service's log quarantined. Re-arm once, a second later.
             if p.identifier == self.state.peripheralID, !self.failedConnectRearmPending {
                 self.failedConnectRearmPending = true
-                DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
+                // With the app held running for the wait: a suspension inside it would leave no request.
+                WatchLinkKeeper.keepRunning(for: 1, reason: "Libre re-arm after a refused connect") { [weak self] in
                     guard let self else { return }
                     self.failedConnectRearmPending = false
                     self.scheduleReconnect()

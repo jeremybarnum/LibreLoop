@@ -10,8 +10,9 @@ import WatchKit
 /// There is one, because the watch's packet count belongs to the app's one Bluetooth manager
 /// (`LibreLoopCGMManager.sharedScanner`), whichever sensor manager is using it.
 ///
-/// On a phone the app is never "behind the clock", so every entry point returns at its first check.
-/// That is the one place the platform difference is decided.
+/// On a phone the app is never "behind the clock", so every entry point returns at its first check, and
+/// the two answers below that hold on a watch in front as well are "as before". This file is the one place
+/// the platform difference is decided.
 ///
 /// Nothing here depends on a timer in a suspended app. The entry points are called from Bluetooth
 /// events (a sign-in, a pushed packet, a hang-up, a manager powering on), each of which the system
@@ -52,6 +53,43 @@ final class WatchLinkKeeper: @unchecked Sendable {
         }
         readWhereTheAppIs()
         #endif
+    }
+
+    // MARK: - Decisions that hold on a watch whether or not the app is behind the clock
+
+    #if os(watchOS)
+    private static let linkCycles = true
+    #else
+    private static let linkCycles = false
+    #endif
+
+    /// On a new link: ask the sensor for its stored readings? On a watch the link cycles, and each sign-in
+    /// would ask again for readings Loop already has, so the policy decides. A phone asks on every link.
+    func asksForBackfill(sincePreviousReading: TimeInterval?, requestFailedOnThisLink: Bool) -> Bool {
+        guard Self.linkCycles else { return true }
+        return policy.asksForBackfill(sincePreviousReading: sincePreviousReading, requestFailedOnThisLink: requestFailedOnThisLink)
+    }
+
+    /// At a sign-in: wait on a connect request already pending for this link, rather than ask again? On a
+    /// watch a second request is a second connection and is refused at times ("maximum number of
+    /// connections"), which costs a 5-second back-off. A phone asks again.
+    var reusesPendingConnect: Bool { Self.linkCycles }
+
+    /// Runs `work` on main after `delay`, with the process held for the wait, so a suspension inside it cannot
+    /// strand the work. If the system refuses or ends the hold, the work is still run once, after the delay.
+    static func keepRunning(for delay: TimeInterval, reason: String, then work: @escaping () -> Void) {
+        let once = OnceFlag()
+        let run = { if once.setIfFirst() { DispatchQueue.main.async(execute: work) } }
+        DispatchQueue.global(qos: .userInitiated).async {
+            ProcessInfo.processInfo.performExpiringActivity(withReason: reason) { expired in
+                if expired {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + delay) { run() }
+                    return
+                }
+                Thread.sleep(forTimeInterval: delay)
+                run()
+            }
+        }
     }
 
     // MARK: - Where the app is

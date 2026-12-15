@@ -191,6 +191,14 @@ extension LibreLoopCGMManager {
         }
         self.monitor = monitor
         self.connectedAt = Date()
+        if awaitingSignInSinceTake {
+            awaitingSignInSinceTake = false
+            llog("control: ready, signed in since the take")
+            cgmDelegate.notify { [weak self] delegate in
+                guard let self else { return }
+                await delegate?.deviceManagerControlDidBecomeReady(self)
+            }
+        }
         // Fresh session: hasn't streamed a reading yet. Drives the
         // connect→no-stream livelock accounting in handleMonitorDisconnect.
         self.currentSessionProducedData = false
@@ -252,17 +260,13 @@ extension LibreLoopCGMManager {
     func requestBackfillIfNeeded(currentLifeCount: UInt16) {
         guard !hasRequestedBackfillThisSession else { return }
         guard let monitor else { return }
-        #if os(watchOS)
-        // On the watch a new link is not a gap: the link cycles every few minutes, and each sign-in
-        // would ask again for readings Loop already has (`WatchLinkPolicy`).
         let sincePrevious = state.latestReadingTimestamp.map { Date().timeIntervalSince($0) }
-        guard WatchLinkPolicy.standard.asksForBackfill(sincePreviousReading: sincePrevious,
-                                                       requestFailedOnThisLink: backfillFailuresThisSession > 0) else {
+        guard WatchLinkKeeper.shared.asksForBackfill(sincePreviousReading: sincePrevious,
+                                                     requestFailedOnThisLink: backfillFailuresThisSession > 0) else {
             hasRequestedBackfillThisSession = true
             llog("backfill skipped: the reading before this one is \(Int(sincePrevious ?? 0)) s old, no gap to fill")
             return
         }
-        #endif
         hasRequestedBackfillThisSession = true
         let from = backfillStartLifeCount(currentLifeCount: currentLifeCount)
         // Clinical backfill is per-minute; covering a multi-hour disconnect at

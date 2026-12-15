@@ -108,3 +108,33 @@ final class SensorSearchReportTests: XCTestCase {
         XCTAssertFalse(manager(adopted: false, released: false, handle: nil).isSearchingForSensor)
     }
 }
+
+/// "Ready" is a fact about the take, not about the link at this moment: the link cycles behind a watch's
+/// clock, and a sensor that has signed in since the take stays ready between links.
+final class SensorControlReadyTests: XCTestCase {
+    func testReadyMeansHeldAndSignedInSinceTheTake() {
+        let m = LibreLoopCGMManager()
+        XCTAssertTrue(m.isControlReady, "a manager that was never released is ready, as before")
+
+        m.awaitingSignInSinceTake = true
+        XCTAssertFalse(m.isControlReady, "taken, not signed in yet")
+
+        m.awaitingSignInSinceTake = false
+        XCTAssertTrue(m.isControlReady, "signed in since the take, whether or not a link is up now")
+
+        var state = m.state
+        state.controlReleased = true
+        m.state = state
+        XCTAssertFalse(m.isControlReady, "released")
+    }
+}
+
+/// On a phone the keeper's two answers are what the driver did before the watch work.
+final class WatchLinkKeeperOnAPhoneTests: XCTestCase {
+    func testAPhoneAsksForBackfillOnEveryLinkAndNeverReusesAPendingConnect() {
+        let keeper = WatchLinkKeeper.shared
+        XCTAssertTrue(keeper.asksForBackfill(sincePreviousReading: 30, requestFailedOnThisLink: false))
+        XCTAssertTrue(keeper.asksForBackfill(sincePreviousReading: nil, requestFailedOnThisLink: false))
+        XCTAssertFalse(keeper.reusesPendingConnect)
+    }
+}

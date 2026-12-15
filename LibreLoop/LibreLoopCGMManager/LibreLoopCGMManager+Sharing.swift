@@ -102,7 +102,9 @@ extension LibreLoopCGMManager: ExclusiveDeviceControl {
 
     public var isControlReleased: Bool { state.controlReleased }
 
-    public var isControlReady: Bool { monitor != nil }
+    /// Held, and signed in to the sensor since the last take. Not "linked now": the link cycles behind a
+    /// watch's clock, and a sensor that has answered since the take is ready between links too.
+    public var isControlReady: Bool { !state.controlReleased && !awaitingSignInSinceTake }
 
     public var hasDevice: Bool { state.sensorSerial != nil }
 
@@ -113,6 +115,7 @@ extension LibreLoopCGMManager: ExclusiveDeviceControl {
         var updated = state
         updated.controlReleased = true
         setState(updated)
+        awaitingSignInSinceTake = false
         llog("control: released; dropping the link and standing connect")
         onMain { [self] in
             cancelReconnect()
@@ -127,6 +130,7 @@ extension LibreLoopCGMManager: ExclusiveDeviceControl {
             var updated = state
             updated.controlReleased = false
             setState(updated)
+            awaitingSignInSinceTake = true
         }
         llog("control: taken; connecting")
         onMain { [self] in
