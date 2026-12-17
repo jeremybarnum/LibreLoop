@@ -168,6 +168,13 @@ extension LibreLoopCGMManager {
             llog("adopt: manager deleted; discarding monitor")
             return
         }
+        // Released while the connection was being made.
+        guard !state.controlReleased else {
+            llog("adopt: control released while connecting; dropping the link")
+            monitor.stop()
+            dropLink()
+            return
+        }
         let receiverIDLog = Self.receiverIDFromState(state.receiverID).map { String(format: "0x%08x", $0) } ?? "nil"
         llog("ble: adopted monitor (connected); sensor=\(state.sensorSerial ?? "nil") receiverID=\(receiverIDLog)")
         // Recovered — clear any standing "re-scan needed" alert/state.
@@ -184,6 +191,14 @@ extension LibreLoopCGMManager {
         }
         self.monitor = monitor
         self.connectedAt = Date()
+        if awaitingSignInSinceTake {
+            awaitingSignInSinceTake = false
+            llog("control: ready, signed in since the take")
+            cgmDelegate.notify { [weak self] delegate in
+                guard let self else { return }
+                await delegate?.deviceManagerControlDidBecomeReady(self)
+            }
+        }
         // Fresh session: hasn't streamed a reading yet. Drives the
         // connect→no-stream livelock accounting in handleMonitorDisconnect.
         self.currentSessionProducedData = false
@@ -245,6 +260,13 @@ extension LibreLoopCGMManager {
     func requestBackfillIfNeeded(currentLifeCount: UInt16) {
         guard !hasRequestedBackfillThisSession else { return }
         guard let monitor else { return }
+        let sincePrevious = state.latestReadingTimestamp.map { Date().timeIntervalSince($0) }
+        guard WatchLinkKeeper.shared.asksForBackfill(sincePreviousReading: sincePrevious,
+                                                     requestFailedOnThisLink: backfillFailuresThisSession > 0) else {
+            hasRequestedBackfillThisSession = true
+            llog("backfill skipped: the reading before this one is \(Int(sincePrevious ?? 0)) s old, no gap to fill")
+            return
+        }
         hasRequestedBackfillThisSession = true
         let from = backfillStartLifeCount(currentLifeCount: currentLifeCount)
         // Clinical backfill is per-minute; covering a multi-hour disconnect at
@@ -678,6 +700,7 @@ extension LibreLoopCGMManager {
         var stamped = state
         stamped.latestForwardedToLoopAt = sample.date
         setState(stamped)
+        WatchLinkKeeper.shared.readingReachedLoop(at: sample.date)
         recordForwardingOutcome(forLifeCount: sample.lifeCount, wasForwarded: true, skipReason: nil)
 
         cgmDelegate.notify { [weak self] delegate in
@@ -915,9 +938,17 @@ extension LibreLoopCGMManager {
         // G7's scanForPeripheral() pattern. The registration persists through
         // app suspension; re-issuing it ensures iOS has a fresh subscription
         // even if the prior one was cleared by a state-restoration cycle.
+        #if os(iOS)   // not available on watchOS
         if let id = state.peripheralID {
             scanner.registerForConnectionEvents(peripheralIDs: [id])
             llog("re-registered for connection events on peripheral \(id.uuidString)")
+        }
+        #endif
+        // The link is down anyway, so this is where the Bluetooth manager is replaced when the watch's
+        // count of pushed packets calls for it. The new manager's power-on asks for the link.
+        if WatchLinkKeeper.shared.replacesManagerAtHangUp() {
+            Self.replaceBluetoothManager()
+            return
         }
         scheduleReconnect()
     }
@@ -939,8 +970,18 @@ extension LibreLoopCGMManager {
             return
         }
         guard monitor == nil else { return }
+        // Another controller holds the sensor.
+        guard !state.controlReleased else {
+            llog("reconnect: control released; not connecting")
+            return
+        }
         guard state.blePIN != nil, state.sensorSerial != nil else {
             llog("reconnect: no saved state; not scheduling")
+            return
+        }
+        // The Bluetooth manager is being replaced; its power-on calls this again.
+        guard !WatchLinkKeeper.shared.reconnectWaitsForNewManager() else {
+            llog("reconnect: waiting for the new Bluetooth manager to power on")
             return
         }
         // (Re-)arm the CB connect intent first, before any debounce.
@@ -1085,7 +1126,14 @@ extension LibreLoopCGMManager {
         guard let blePIN = state.blePIN, let serial = state.sensorSerial else {
             return
         }
-        let expectedPeripheral = state.peripheralID
+        // A manager built from an export finds its sensor by name once.
+        let expectedPeripheral: UUID?
+        do {
+            expectedPeripheral = try await peripheralIDForReconnect()
+        } catch {
+            llog("reconnect: sensor not found by its address: \(error)")
+            return
+        }
         let receiverIDLog = Self.receiverIDFromState(state.receiverID).map { String(format: "0x%08x", $0) }
             ?? LibreLoopKeychain.loadAppReceiverID().map { String(format: "0x%08x (app)", $0) }
             ?? "nil"

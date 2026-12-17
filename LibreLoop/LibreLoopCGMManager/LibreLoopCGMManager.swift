@@ -3,7 +3,9 @@ import HealthKit
 import RoundWhiteDiscKit
 import LoopKit
 import os.log
+#if os(iOS)
 import UIKit
+#endif
 
 
 public final class LibreLoopCGMManager: CGMManager {
@@ -78,6 +80,11 @@ public final class LibreLoopCGMManager: CGMManager {
     /// events within 100ms) into a single attempt -- without this we'd
     /// rapidly cancel and respawn Tasks for every event in the burst.
     var lastReconnectAttemptStartedAt: Date?
+    /// One re-arm after a failed connect is already waiting.
+    var failedConnectRearmPending = false
+    /// Taken, and not yet signed in to the sensor since: `isControlReady` is false. In memory: a relaunch
+    /// reconnects as before.
+    var awaitingSignInSinceTake = false
     /// Minimum wall-clock interval between consecutive reconnect
     /// attempts. CB's central.connect is idempotent on its own side, so
     /// our rapid re-calls weren't helping iOS reconnect any faster -- they
@@ -527,14 +534,22 @@ public final class LibreLoopCGMManager: CGMManager {
         return SensorScannerNG(configuration: .background(restorationIdentifier: restorationIdentifier))
     }()
 
+    /// Replaces the Bluetooth manager under the shared scanner (`WatchLinkPolicy`: the watch's count
+    /// of packets pushed behind the clock starts again with a new one).
+    static func replaceBluetoothManager() {
+        sharedScanner.replaceCentralManager()
+    }
+
     public lazy var scanner: SensorScannerNG = {
         let scanner = Self.sharedScanner
         // Tell iOS to wake us when our peripheral comes into range or
         // disconnects so we don't have to actively scan to notice.
+        #if os(iOS)   // not available on watchOS
         if let id = state.peripheralID {
             scanner.registerForConnectionEvents(peripheralIDs: [id])
             llog("registered for connection events on peripheral \(id.uuidString)")
         }
+        #endif
         startEventListener(on: scanner)
         return scanner
     }()
@@ -565,6 +580,7 @@ public final class LibreLoopCGMManager: CGMManager {
             // Mirrors G7's centralManagerDidUpdateState behavior: when
             // BT comes back on (airplane mode toggle, system reset
             // settled, etc.), kick a reconnect if we have saved state.
+            if s == .poweredOn { WatchLinkKeeper.shared.managerPoweredOn() }
             if s == .poweredOn, self.state.peripheralID != nil, self.monitor == nil {
                 self.scheduleReconnect()
             }
@@ -592,8 +608,18 @@ public final class LibreLoopCGMManager: CGMManager {
             // guard, won't spawn a duplicate while a handshake is in
             // flight. A failed connect means no session was built, so
             // there's nothing in flight to unwind anyway.
-            if p.identifier == self.state.peripheralID {
-                self.scheduleReconnect()
+            // A connect the system refuses at once fails again at once (on the
+            // watch an app has two connections; the pod and this sensor's pending connect use
+            // both). Re-arming inside the callback looped about a thousand times a second and got
+            // the Bluetooth service's log quarantined. Re-arm once, a second later.
+            if p.identifier == self.state.peripheralID, !self.failedConnectRearmPending {
+                self.failedConnectRearmPending = true
+                // With the app held running for the wait: a suspension inside it would leave no request.
+                WatchLinkKeeper.keepRunning(for: 1, reason: "Libre re-arm after a refused connect") { [weak self] in
+                    guard let self else { return }
+                    self.failedConnectRearmPending = false
+                    self.scheduleReconnect()
+                }
             }
         case .didDisconnect(let p, let err):
             llog("ble: didDisconnect \(p.identifier.uuidString) error=\(err?.localizedDescription ?? "nil")")
@@ -723,6 +749,7 @@ public final class LibreLoopCGMManager: CGMManager {
     }
 
     private func observeAppLifecycle() {
+        #if os(iOS)   // watchOS has no UIApplication
         let nc = NotificationCenter.default
         let names: [(Notification.Name, String)] = [
             (UIApplication.willResignActiveNotification, "willResignActive"),
@@ -738,6 +765,7 @@ public final class LibreLoopCGMManager: CGMManager {
                 llog("app lifecycle: \(label) (monitor=\(self.monitor != nil ? "alive" : "nil"), reconnecting=\(self.isReconnecting), latestReading=\(self.state.latestReadingTimestamp.map { Int(Date().timeIntervalSince($0)) }.map { "\($0)s ago" } ?? "never"))")
             }
         }
+        #endif
     }
 
     deinit {
@@ -764,7 +792,7 @@ public final class LibreLoopCGMManager: CGMManager {
         // Saved sensor state restored -> kick off a connect attempt so we
         // start receiving glucose without waiting for Loop's next poll.
         // Same disconnect path is reused; gated on having a saved blePIN.
-        if state.blePIN != nil && state.sensorSerial != nil {
+        if state.blePIN != nil && state.sensorSerial != nil && !state.controlReleased {
             // Touch the lazy scanner so its central manager is created
             // before iOS expects to deliver willRestoreState. The
             // restoration listener is wired in the scanner accessor.
@@ -789,7 +817,7 @@ public final class LibreLoopCGMManager: CGMManager {
         //      scheduleReconnect, so recovery is fully automatic.
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
-            if self.monitor == nil, self.state.blePIN != nil {
+            if self.monitor == nil, self.state.blePIN != nil, !self.state.controlReleased {
                 self.scheduleReconnect()
             } else if self.isConnectedButMute {
                 self.forceDisconnectForMuteRecovery()
