@@ -139,7 +139,7 @@ public final class LibreLoopPairingService {
         scanTimeout: TimeInterval = 120,
         onStage: @Sendable @escaping (Stage) -> Void = { _ in }
     ) async throws -> ReconnectOutcome {
-        try await Self.ensureAppIdentities()
+        if phase5RawKey == nil { try await Self.ensureAppIdentities() }   // the cached path needs none
         onStage(.bleSearching)
         try await Self.awaitReady(scanner: scanner)
 
@@ -210,20 +210,19 @@ public final class LibreLoopPairingService {
                 // budget. Initial pair (above) keeps its 120s timeout because
                 // the user is staring at a UI and we need to surface a clear
                 // failure if the sensor isn't reachable.
+                // The session goes to the watchdog as soon as it is made, before service
+                // discovery: any .didDisconnect for this peripheral from then on fails the
+                // session's pending discovery, writes, reads and notify changes, so every await
+                // below throws promptly instead of hanging on a link that has gone.
                 session = try await Self.connectAndBuildSession(
                     scanner: scanner,
                     peripheral: peripheral,
-                    timeout: 0
+                    timeout: 0,
+                    onSessionMade: { sessionBox.set($0) }
                 )
             } catch {
                 throw Failure.underlying("BLE connection failed: \(error.localizedDescription)")
             }
-            // Hand the session to the watchdog: any .didDisconnect for
-            // this peripheral from now on will fail the session's
-            // pending writes/reads/notify changes, which makes the
-            // handshake awaits below throw promptly instead of
-            // hanging on a CB read that will never return.
-            sessionBox.set(session)
 
             onStage(.handshaking)
             let transport = SensorSessionTransport(session: session)
@@ -334,8 +333,16 @@ public final class LibreLoopPairingService {
         onStage(.nfcScanning)
         #if targetEnvironment(simulator)
         let nfcReader = LibreLoopSimulatedNFCReader()
-        #else
+        #elseif os(iOS)
         let nfcReader = Libre3NFCActivationReader()
+        #else
+        // The watch never pairs; a reader that refuses keeps the rest compiling.
+        struct NoNFCReader {
+            func scan(mode: Libre3NFCScanMode) async throws -> Libre3NFCScanResult {
+                throw Failure.underlying("No NFC on this device")
+            }
+        }
+        let nfcReader = NoNFCReader()
         #endif
         let scanResult: Libre3NFCScanResult
         let receiverID: UInt32
@@ -545,7 +552,8 @@ public final class LibreLoopPairingService {
     static func connectAndBuildSession(
         scanner: SensorScannerNG,
         peripheral: CBPeripheral,
-        timeout: TimeInterval
+        timeout: TimeInterval,
+        onSessionMade: (SensorSession) -> Void = { _ in }
     ) async throws -> SensorSession {
         let pid = peripheral.identifier
         // Issue the connect request before subscribing -- CB queues
@@ -554,11 +562,19 @@ public final class LibreLoopPairingService {
         // Handle the already-connected case explicitly below.
         if peripheral.state == .connected {
             let session = SensorSession(peripheral: peripheral, queue: scanner.centralQueue)
+            onSessionMade(session)
             try await session.discoverAndSubscribe()
             return session
         }
-        llog("ble: requesting connect \(peripheral.identifier.uuidString) (handshake)")
-        scanner.requestConnect(peripheral)
+        // The reconnect has usually asked for this link already (its standing request). The state is read
+        // on the manager's queue, so a request still queued there has been made before it is read.
+        if WatchLinkKeeper.shared.reusesPendingConnect,
+           scanner.centralQueue.sync(execute: { peripheral.state == .connecting }) {
+            llog("ble: connect already requested for \(peripheral.identifier.uuidString); the sign-in waits on it")
+        } else {
+            llog("ble: requesting connect \(peripheral.identifier.uuidString) (handshake)")
+            scanner.requestConnect(peripheral)
+        }
         let connectedPeripheral: CBPeripheral = try await withEventStream(
             scanner: scanner,
             timeout: timeout,
@@ -576,6 +592,7 @@ public final class LibreLoopPairingService {
             }
         }
         let session = SensorSession(peripheral: connectedPeripheral, queue: scanner.centralQueue)
+        onSessionMade(session)
         try await session.discoverAndSubscribe()
         return session
     }
@@ -693,8 +710,8 @@ public final class LibreLoopPairingService {
     /// handshake completion -- the original 98-min outage shape.
     ///
     /// Caller is responsible for calling `box.set(session)` as soon
-    /// as the session is built so the watchdog can fail it. Before
-    /// that point, a disconnect is surfaced through
+    /// as the session is made, before service discovery, so the watchdog
+    /// can fail it. Before that point, a disconnect is surfaced through
     /// connectAndBuildSession throwing on the awaited
     /// .didConnect/.didDisconnect event.
     static func withDisconnectWatchdog<T>(
